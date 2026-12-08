@@ -1,0 +1,177 @@
+{
+  "mutasi": [
+    {
+      "id": "M01",
+      "kategori": "anomali",
+      "berkas": "dummy_transaksi_2026-08.xlsx",
+      "sheet": "Data AO Aug 31 (2026)",
+      "baris": 5,
+      "jenis": "identitas_kosong",
+      "cocok_jenis": [
+        "identitas_kosong"
+      ],
+      "kolom": null,
+      "keterangan": "Nama ATM dikosongkan",
+      "terdeteksi": true,
+      "bukti": "identitas_kosong: Kolom wajib nama_atm kosong; baris ditolak"
+    },
+    {
+      "id": "M02",
+      "kategori": "anomali",
+      "berkas": "dummy_transaksi_2026-08.xlsx",
+      "sheet": "Data AO Aug 31 (2026)",
+      "baris": 8,
+      "jenis": "total_bukan_angka",
+      "cocok_jenis": [
+        "total_bukan_angka"
+      ],
+      "kolom": null,
+      "keterangan": "Total transaksi diisi teks",
+      "terdeteksi": true,
+      "bukti": "total_bukan_angka: Nilai bukan angka; baris ditolak"
+    },
+    {
+      "id": "M03",
+      "kategori": "anomali",
+      "berkas": "dummy_transaksi_2026-08.xlsx",
+      "sheet": "Data AO Aug 31 (2026)",
+      "baris": 12,
+      "jenis": "duplikat",
+      "cocok_jenis": [
+        "duplikat"
+      ],
+      "kolom": null,
+      "keterangan": "Nama ATM baris 11 disalin ke baris 12",
+      "terdeteksi": true,
+      "bukti": "duplikat: nama_atm sudah muncul di baris 11; baris ini ditolak"
+    },
+    {
+      "id": "M04",
+      "kategori": "drift",
+      "berkas": "dummy_transaksi_2026-08.xlsx",
+      "sheet": "Data AO Aug 31 (2026)",
+      "baris": null,
+      "jenis": "kolom_berganti_nama",
+      "cocok_jenis": [
+        "kolom_berganti_nama",
+        "perlu_konfirmasi"
+      ],
+      "kolom": "nama_atm",
+      "keterangan": "Header \"Total\" menjadi \"Totals\"",
+      "terdeteksi": true,
+      "bukti": "kolom_berganti_nama: \"Total\" kini bernama \"Totals\" (dipetakan otomatis)"
+    },
+    {
+      "id": "M05",
+      "kategori": "anomali",
+      "berkas": "dummy_transaksi_2026-08.xlsx",
+      "sheet": "olahan ulang",
+      "baris": 20,
+      "jenis": "tanggal_tidak_valid",
+      "cocok_jenis": [
+        "tanggal_tidak_valid"
+      ],
+      "kolom": null,
+      "keterangan": "Tanggal mulai operasi 31/02",
+      "terdeteksi": true,
+      "bukti": "tanggal_tidak_valid: Nilai bukan tanggal; nilai dikosongkan"
+    },
+    {
+      "id": "M06",
+      "kategori": "anomali",
+      "berkas": "dummy_laporan_2026-07.xlsx",
+      "sheet": "ALL",
+      "baris": 10,
+      "jenis": "ritel_di_provinsi",
+      "cocok_jenis": [
+        "ritel_di_provinsi"
+      ],
+      "kolom": null,
+      "keterangan": "Nama ritel di kolom PROPINSI",
+      "terdeteksi": true,
+      "bukti": "ritel_di_provinsi: Nama ritel tertulis di kolom provinsi; provinsi dikosongkan"
+    },
+    {
+      "id": "M07",
+      "kategori": "anomali",
+      "berkas": "dummy_laporan_2026-07.xlsx",
+      "sheet": "ALL",
+      "baris": 15,
+      "jenis": "duplikat",
+      "cocok_jenis": [
+        "duplikat"
+      ],
+      "kolom": null,
+      "keterangan": "ID baris 14 disalin ke baris 15",
+      "terdeteksi": true,
+      "bukti": "duplikat: id_atm sudah muncul di baris 14; baris ini ditolak"
+    },
+    {
+      "id": "M08",
+      "kategori": "drift",
+      "berkas": "dummy_laporan_2026-07.xlsx",
+      "sheet": "ALL",
+      "baris": null,
+      "jenis": "kolom_berganti_nama",
+      "cocok_jenis": [
+        "kolom_berganti_nama",
+        "perlu_konfirmasi"
+      ],
+      "kolom": "tgl_aktivasi",
+      "keterangan": "Header \"TGL AKTIVASI\" menjadi \"TGL AKTIF\"",
+      "terdeteksi": true,
+      "bukti": "perlu_konfirmasi: \"TGL AKTIF\" mungkin \"TGL AKTIVASI\"; tidak dipetakan sebelum dikonfirmasi"
+    },
+    {
+      "id": "M09",
+      "kategori": "drift",
+      "berkas": "dummy_laporan_2026-07.xlsx",
+      "sheet": "ALL",
+      "baris": null,
+      "jenis": "kolom_baru",
+      "cocok_jenis": [
+        "kolom_baru"
+      ],
+      "kolom": "CATATAN",
+      "keterangan": "Kolom baru CATATAN di akhir",
+      "terdeteksi": true,
+      "bukti": "kolom_baru: Kolom tak dikenal \"CATATAN\" di kolom 31; disimpan di atribut_tambahan"
+    },
+    {
+      "id": "M10",
+      "kategori": "drift",
+      "berkas": "dummy_master_atm.xlsx",
+      "sheet": "Daftar ATM Aktif dan Out",
+      "baris": null,
+      "jenis": "sheet_berganti_nama",
+      "cocok_jenis": [
+        "sheet_berganti_nama",
+        "perlu_konfirmasi"
+      ],
+      "kolom": null,
+      "keterangan": "Sheet master berganti nama",
+      "terdeteksi": true,
+      "bukti": "sheet_berganti_nama: Sheet \"Daftar ATM Aktif & Out\" tidak ada; kandidat \"Daftar ATM Aktif dan Out\" dipakai otomatis"
+    },
+    {
+      "id": "M11",
+      "kategori": "drift",
+      "berkas": "dummy_master_atm.xlsx",
+      "sheet": "Daftar ATM Aktif dan Out",
+      "baris": null,
+      "jenis": "header_pindah",
+      "cocok_jenis": [
+        "header_pindah"
+      ],
+      "kolom": null,
+      "keterangan": "Dua baris disisipkan di atas header (baris 5 -> 7)",
+      "terdeteksi": true,
+      "bukti": "header_pindah: Header ditemukan di baris 7, profil menyebut baris 5"
+    }
+  ],
+  "recall": {
+    "anomali": 1,
+    "drift": 1,
+    "total": 1
+  }
+}

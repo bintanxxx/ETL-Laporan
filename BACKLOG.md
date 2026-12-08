@@ -35,7 +35,7 @@ Satu tugas = satu hal yang selesai dalam 1 sampai 3 hari. Centang `[x]` bila sel
 - [x] S2-08 Normalisasi wilayah dan deteksi nama ritel di kolom provinsi (1.5) — `src/wilayah.ts`; teks sumber tidak diubah, kode baku ditambahkan
 - [x] S2-09 `audit.log_anomali`, `audit.run_log`, dan metrik kualitas per berkas (1) — `audit.metrik_kualitas` (sql/006)
 - [x] S2-10 Injektor kesalahan dan manifest ground truth (anomali dan drift) (2)
-- [ ] S2-11 Uji: injektor mengubah tepat titik yang tercatat; recall anomali dan drift terhadap manifest (1)
+- [x] S2-11 Uji: injektor mengubah tepat titik yang tercatat; recall anomali dan drift terhadap manifest (1)
 
 ## Sprint 3: data warehouse dan transformasi
 
