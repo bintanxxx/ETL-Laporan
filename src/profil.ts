@@ -113,16 +113,10 @@ export const muatProfil = (berkas: string): Profil => {
   return p;
 };
 
-const isiVar = (pola: string, vars: Record<string, string>): string =>
-  pola.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? `{${k}}`);
+const isiVar = (pola: string, vars: Record<string, string>): string => pola.replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? `{${k}}`);
 
 // ---------- pembacaan ----------
-export const bacaDenganProfil = (
-  wb: ExcelJS.Workbook,
-  p: Profil,
-  berkas: string,
-  vars: Record<string, string> = {},
-): HasilBaca => {
+export const bacaDenganProfil = (wb: ExcelJS.Workbook, p: Profil, berkas: string, vars: Record<string, string> = {}): HasilBaca => {
   const drift: Drift[] = [];
   const catat = (sheet: string, jenis: JenisDrift, kolom: string | null, detail: string, skor: number | null = null): void => {
     drift.push({ profil: p.id, berkas, sheet, jenis, kolom, detail, skor });
@@ -246,8 +240,7 @@ export const bacaDenganProfil = (
     }
   }
   const hilangWajib = p.kolom.filter((k) => k.wajib && !peta.has(k.nama)).map((k) => k.nama);
-  if (hilangWajib.length > 0)
-    return hasil(`Kolom wajib tidak terpetakan di ${sheet}: ${hilangWajib.join(", ")}`, { sheet, barisHeader });
+  if (hilangWajib.length > 0) return hasil(`Kolom wajib tidak terpetakan di ${sheet}: ${hilangWajib.join(", ")}`, { sheet, barisHeader });
 
   // 4. Seri dan kolom tak dikenal
   const petaSeri = new Map<number, string>();

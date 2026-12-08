@@ -29,7 +29,8 @@ export const migrasi = async (sql: SQL, dir = "sql"): Promise<string[]> => {
     const cs = createHash("sha256").update(isi).digest("hex");
     const lama = sudah.get(f);
     if (lama !== undefined) {
-      if (lama !== cs) throw new Error(`Berkas ${f} sudah diterapkan tetapi isinya berubah. Jangan mengedit migrasi lama; buat berkas bernomor baru.`);
+      if (lama !== cs)
+        throw new Error(`Berkas ${f} sudah diterapkan tetapi isinya berubah. Jangan mengedit migrasi lama; buat berkas bernomor baru.`);
       continue;
     }
     await sql.begin(async (tx) => {

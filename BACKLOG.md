@@ -4,11 +4,11 @@ Satu tugas = satu hal yang selesai dalam 1 sampai 3 hari. Centang `[x]` bila sel
 
 ## Sprint 0: fondasi teknis
 
-- [ ] S0-01 Buat repo di `~/laporan-atm-etl`, `git init`, `.gitignore` (blokir `data/`, `*.xlsx`, `.env`), struktur folder (0.5)
-- [ ] S0-02 `bun init`, tsconfig strict, Biome, scripts di `package.json` (0.5)
+- [x] S0-01 Buat repo di `~/laporan-atm-etl`, `git init`, `.gitignore` (blokir `data/`, `*.xlsx`, `.env`), struktur folder (0.5) — repo bernama `ETL-Laporan`
+- [x] S0-02 `bun init`, tsconfig strict, Biome, scripts di `package.json` (0.5) — `biome.json` ditambahkan 2026-12-08
 - [x] S0-03 `docker-compose.yml` (Postgres 16 saja), `.env.example`, `db:up` (0.5)
 - [ ] S0-04 Folder data privat di luar repo; isi `PRIVATE_DIR`; siapkan `data/contoh/` dan `data/profil/` (0.25)
-- [ ] S0-05 Tulis `docs/privasi.md` dari aturan privasi di `AGENTS.md` (0.25)
+- [x] S0-05 Tulis `docs/privasi.md` dari aturan privasi di `AGENTS.md` (0.25)
 
 ## Sprint 1: analisis berkas contoh dan desain
 
@@ -84,7 +84,7 @@ Dibuat cepat untuk demo ke dosen, di atas data dummy, **tanpa PostgreSQL** (pipe
 - [x] D-08 Injektor 11 mutasi + manifest, evaluasi recall (`scripts/injeksi.ts`, `src/evaluasi.ts`) — S2-10; uji otomatis S2-11 belum
 - [x] D-09a PostgreSQL di Docker, migrasi 001-005 + checksum, pemuat idempoten satu transaksi, `docs/kamus_data.md`, uji idempoten/rollback/view SQL = rules.ts (2026-12-02) — S0-03, S1-07, S3-02, S3-08; dasar S1-06 (kamus data perlu ditinjau pemilik), S3-01, S3-04, S3-05, S3-07
 - [ ] D-09b Dashboard dan laporan Excel membaca dari database; uji untuk profil, pipeline, injektor
-- [ ] D-10 Pasang Biome dan zod (perlu persetujuan dependensi)
+- [x] D-10 Pasang Biome dan zod (disetujui pemilik 2026-12-09 lewat `CLAUDE.md`)
 
 ## Penulisan (dikerjakan belakangan, ruang kerja terpisah)
 

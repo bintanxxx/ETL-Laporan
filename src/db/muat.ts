@@ -38,11 +38,29 @@ const catatRun = async (tx: SQL, h: HasilRun, status: "sukses" | "gagal", pesanT
     pesan: JSON.stringify([...h.pesan, ...pesanTambahan]),
   })}`;
   await sisip(
-    h.drift.map((d) => ({ run_id: h.run_id, profil: d.profil, berkas: d.berkas, sheet: d.sheet, jenis: d.jenis, kolom: d.kolom, skor: d.skor, detail: d.detail })),
+    h.drift.map((d) => ({
+      run_id: h.run_id,
+      profil: d.profil,
+      berkas: d.berkas,
+      sheet: d.sheet,
+      jenis: d.jenis,
+      kolom: d.kolom,
+      skor: d.skor,
+      detail: d.detail,
+    })),
     (p) => tx`INSERT INTO audit.log_drift ${tx(p)}`,
   );
   await sisip(
-    h.anomali.map((a) => ({ run_id: h.run_id, berkas: a.berkas, sheet: a.sheet, baris: a.baris, jenis: a.jenis, kolom: a.kolom, nilai: a.nilai, keterangan: a.keterangan })),
+    h.anomali.map((a) => ({
+      run_id: h.run_id,
+      berkas: a.berkas,
+      sheet: a.sheet,
+      baris: a.baris,
+      jenis: a.jenis,
+      kolom: a.kolom,
+      nilai: a.nilai,
+      keterangan: a.keterangan,
+    })),
     (p) => tx`INSERT INTO audit.log_anomali ${tx(p)}`,
   );
 };
@@ -86,7 +104,9 @@ export const muatKeDb = async (sql: SQL, h: HasilRun, opsi: OpsiMuat = {}): Prom
       for (const r of h.params.ritel)
         await tx`INSERT INTO dwh.dim_ritel (kode, nama) VALUES (${r.kode}, ${r.nama})
                  ON CONFLICT (kode) DO UPDATE SET nama = EXCLUDED.nama`;
-      const idRitel = new Map(((await tx`SELECT id_ritel, kode FROM dwh.dim_ritel`) as { id_ritel: number; kode: string }[]).map((r) => [r.kode, r.id_ritel]));
+      const idRitel = new Map(
+        ((await tx`SELECT id_ritel, kode FROM dwh.dim_ritel`) as { id_ritel: number; kode: string }[]).map((r) => [r.kode, r.id_ritel]),
+      );
       const bulanDimuat: [number, number][] = [];
       for (let b = 1; b <= bulan; b++) bulanDimuat.push([tahun, b]);
       if (bulan === 1) bulanDimuat.push([tahun - 1, 12]);
@@ -112,12 +132,14 @@ export const muatKeDb = async (sql: SQL, h: HasilRun, opsi: OpsiMuat = {}): Prom
         await tx`INSERT INTO dwh.dim_wilayah (provinsi, kab_kota, cabang) VALUES (${p}, ${k}, ${c})
                  ON CONFLICT ON CONSTRAINT dim_wilayah_uk DO NOTHING`;
       const idWilayah = new Map(
-        ((await tx`SELECT id_wilayah, provinsi, kab_kota, cabang FROM dwh.dim_wilayah`) as {
-          id_wilayah: number;
-          provinsi: string | null;
-          kab_kota: string | null;
-          cabang: string | null;
-        }[]).map((w) => [kunciW(w.provinsi, w.kab_kota, w.cabang), w.id_wilayah]),
+        (
+          (await tx`SELECT id_wilayah, provinsi, kab_kota, cabang FROM dwh.dim_wilayah`) as {
+            id_wilayah: number;
+            provinsi: string | null;
+            kab_kota: string | null;
+            cabang: string | null;
+          }[]
+        ).map((w) => [kunciW(w.provinsi, w.kab_kota, w.cabang), w.id_wilayah]),
       );
 
       // 6. Dimensi ATM (SCD tipe 1: timpa dengan nilai terbaru)

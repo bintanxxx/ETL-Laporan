@@ -111,8 +111,24 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
     rekonsiliasi: [],
     params,
   };
-  const anomali = (b: BarisStaging | null, berkas: string, sheet: string, jenis: string, kolom: string | null, nilai: Nilai, ket: string): void => {
-    hasil.anomali.push({ berkas: b?.berkas ?? berkas, sheet: b?.sheet ?? sheet, baris: b?.baris ?? null, jenis, kolom, nilai: tampil(nilai), keterangan: ket });
+  const anomali = (
+    b: BarisStaging | null,
+    berkas: string,
+    sheet: string,
+    jenis: string,
+    kolom: string | null,
+    nilai: Nilai,
+    ket: string,
+  ): void => {
+    hasil.anomali.push({
+      berkas: b?.berkas ?? berkas,
+      sheet: b?.sheet ?? sheet,
+      baris: b?.baris ?? null,
+      jenis,
+      kolom,
+      nilai: tampil(nilai),
+      keterangan: ket,
+    });
   };
   const selesai = (): HasilRun => {
     hasil.durasi_ms = Math.round(performance.now() - t0);
@@ -145,7 +161,13 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
   const olahan = baca("transaksi_olahan_ulang", m.transaksi);
   const master = baca("master_atm", m.master);
   const lapor = baca("laporan_bulanan", m.laporanLalu);
-  for (const [r, wajib] of [[aoKini, true], [olahan, true], [lapor, true], [master, false], [aoLalu, false]] as const) {
+  for (const [r, wajib] of [
+    [aoKini, true],
+    [olahan, true],
+    [lapor, true],
+    [master, false],
+    [aoLalu, false],
+  ] as const) {
     if (r.fatal) {
       hasil.pesan.push(`${wajib ? "GAGAL" : "Peringatan"}: ${r.fatal}`);
       if (wajib) hasil.status = "gagal";
@@ -175,7 +197,8 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
     idPerNama.set(kunciNama(nama), id);
     namaPerId.set(id, nama);
     const tg = tanggal(b.nilai.tgl_mulai ?? null);
-    if (tg === undefined) anomali(b, "", "", "tanggal_tidak_valid", "tgl_mulai", b.nilai.tgl_mulai ?? null, "Tanggal mulai operasi tidak sah");
+    if (tg === undefined)
+      anomali(b, "", "", "tanggal_tidak_valid", "tgl_mulai", b.nilai.tgl_mulai ?? null, "Tanggal mulai operasi tidak sah");
     else if (tg) tglOlahan.set(id, tg);
   }
 
@@ -186,7 +209,15 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
   for (const b of lapor.baris) {
     const id = angka(b.nilai.id_atm ?? null);
     if (id === null || id === undefined) {
-      anomali(b, "", "", id === null ? "identitas_kosong" : "id_bukan_angka", "id_atm", b.nilai.id_atm ?? null, "ID ATM kosong atau bukan angka");
+      anomali(
+        b,
+        "",
+        "",
+        id === null ? "identitas_kosong" : "id_bukan_angka",
+        "id_atm",
+        b.nilai.id_atm ?? null,
+        "ID ATM kosong atau bukan angka",
+      );
       continue;
     }
     if (lalu.has(id)) {
@@ -233,7 +264,8 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
       }
       const k = kunciNama(nama);
       if (out.has(k)) {
-        if (catatAnomali) anomali(b, "", "", "duplikat", "nama_atm", nama, `Nama ATM sudah ada di baris ${out.get(k)?.b.baris}; baris ini diabaikan`);
+        if (catatAnomali)
+          anomali(b, "", "", "duplikat", "nama_atm", nama, `Nama ATM sudah ada di baris ${out.get(k)?.b.baris}; baris ini diabaikan`);
         continue;
       }
       out.set(k, { total, b });
@@ -297,7 +329,15 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
   }
   for (const [id, b] of lalu)
     if (!idTerpakai.has(id))
-      anomali(b, "", "", "unit_tidak_ada_transaksi", "id_atm", id, "Unit ada di laporan bulan lalu tetapi tidak ada di transaksi bulan ini");
+      anomali(
+        b,
+        "",
+        "",
+        "unit_tidak_ada_transaksi",
+        "id_atm",
+        id,
+        "Unit ada di laporan bulan lalu tetapi tidak ada di transaksi bulan ini",
+      );
   hasil.fakta.sort((a, b) => (a.ritel_kode ?? "~").localeCompare(b.ritel_kode ?? "~") || a.id_atm - b.id_atm);
 
   // 5. Rekonsiliasi bulan lalu: hitungan sistem dari Data AO bulan lalu vs nilai di laporan bulan lalu
@@ -325,7 +365,12 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
       cek("TOTAL TXN", id, String(aTot ?? "-"), String(tot ?? "-"));
       cek("WORKING DAYS", id, String(aHk ?? "-"), String(hk));
       cek(`AVG ${bl}`, id, f(typeof aAv === "number" ? aAv : null), f(av));
-      cek(`Q ${bl}`, id, labelKuadran(params.kuadran, typeof aAv === "number" ? aAv : null) ?? "-", labelKuadran(params.kuadran, av) ?? "-");
+      cek(
+        `Q ${bl}`,
+        id,
+        labelKuadran(params.kuadran, typeof aAv === "number" ? aAv : null) ?? "-",
+        labelKuadran(params.kuadran, av) ?? "-",
+      );
     }
     hasil.rekonsiliasi = Object.values(rk);
   }

@@ -118,10 +118,38 @@ const WILAYAH = [
 ] as const;
 
 const KATA = [
-  "MAWAR", "MELATI", "ANGGREK", "KENANGA", "CEMPAKA", "FLAMBOYAN", "BERINGIN", "CENDANA",
-  "MERANTI", "JATI", "PINUS", "BAMBU", "KELAPA", "DURIAN", "MANGGA", "RAMBUTAN",
-  "NUSA", "BAHARI", "SENTOSA", "MAKMUR", "SEJAHTERA", "HARAPAN", "MERDEKA", "PERMAI",
-  "INDAH", "RAYA", "JAYA", "LESTARI", "ASRI", "BARU", "UTAMA", "TENGAH",
+  "MAWAR",
+  "MELATI",
+  "ANGGREK",
+  "KENANGA",
+  "CEMPAKA",
+  "FLAMBOYAN",
+  "BERINGIN",
+  "CENDANA",
+  "MERANTI",
+  "JATI",
+  "PINUS",
+  "BAMBU",
+  "KELAPA",
+  "DURIAN",
+  "MANGGA",
+  "RAMBUTAN",
+  "NUSA",
+  "BAHARI",
+  "SENTOSA",
+  "MAKMUR",
+  "SEJAHTERA",
+  "HARAPAN",
+  "MERDEKA",
+  "PERMAI",
+  "INDAH",
+  "RAYA",
+  "JAYA",
+  "LESTARI",
+  "ASRI",
+  "BARU",
+  "UTAMA",
+  "TENGAH",
 ] as const;
 const JENIS = ["", "", "", "RAYA", "PASAR", "STASIUN", "PERUM", "TERMINAL", "KAMPUS", "PLAZA"] as const;
 
@@ -131,7 +159,18 @@ const tgl = (t: number, b: number, h: number): Date => new Date(Date.UTC(t, b - 
 const indeksBulan = (t: number, b: number): number => t * 12 + (b - 1);
 const NAMA_BULAN_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const NAMA_BULAN_PANJANG = [
-  "JANUARI", "FEBRUARI", "MARET", "APRIL", "MEI", "JUNI", "JULI", "AGUSTUS", "SEPTEMBER", "OKTOBER", "NOVEMBER", "DESEMBER",
+  "JANUARI",
+  "FEBRUARI",
+  "MARET",
+  "APRIL",
+  "MEI",
+  "JUNI",
+  "JULI",
+  "AGUSTUS",
+  "SEPTEMBER",
+  "OKTOBER",
+  "NOVEMBER",
+  "DESEMBER",
 ];
 const NAMA_BULAN_ID = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGS", "SEP", "OKT", "NOV", "DES"];
 /** Selisih bulan penuh seperti DATEDIF(awal, akhir, "M"). */
@@ -217,8 +256,9 @@ for (let i = 0; i < JUMLAH_UNIT; i++) {
   const dasar = Math.max(1, Math.exp(3.4 + 0.65 * normal())); // median ~30 txn/hari
   // ~4% unit mati (0 transaksi) mulai bulan tertentu dalam setahun terakhir
   const mati = rand() < 0.04 ? randInt(iLaporan - 10, iLaporan) : null;
+  idBerikut += randInt(1, 3); // naik dengan celah acak, selalu unik
   units.push({
-    id: (idBerikut += randInt(1, 3)), // naik dengan celah acak, selalu unik
+    id: idBerikut,
     ritel,
     namaAtm,
     namaLokasi,
@@ -288,7 +328,19 @@ const acak = <T>(xs: T[]): T[] => {
 };
 
 const BLOK_TANGGAL: [number, number][] = [
-  [1, 2], [3, 4], [5, 6], [7, 9], [10, 11], [12, 14], [15, 17], [18, 20], [21, 23], [24, 25], [26, 28], [29, 30], [31, 31],
+  [1, 2],
+  [3, 4],
+  [5, 6],
+  [7, 9],
+  [10, 11],
+  [12, 14],
+  [15, 17],
+  [18, 20],
+  [21, 23],
+  [24, 25],
+  [26, 28],
+  [29, 30],
+  [31, 31],
 ];
 
 /** Sheet "Data AO": pasangan kolom [nama ATM, jumlah] per blok tanggal, lalu Total (rumus SUM). */
@@ -338,8 +390,8 @@ const tulisOlahanUlang = (wb: ExcelJS.Workbook): void => {
     ws.getCell(1, c).value = k.im === null ? "Average" : NAMA_BULAN_EN[k.im % 12];
     ws.getCell(2, c).value = k.tahun;
   });
-  acak(units.filter((u) => u.bulan.size > 0 && indeksBulan(u.aktivasi.getUTCFullYear(), u.aktivasi.getUTCMonth() + 1) <= iLalu))
-    .forEach((u, n) => {
+  acak(units.filter((u) => u.bulan.size > 0 && indeksBulan(u.aktivasi.getUTCFullYear(), u.aktivasi.getUTCMonth() + 1) <= iLalu)).forEach(
+    (u, n) => {
       const r = n + 4;
       ws.getCell(r, 1).value = u.id;
       ws.getCell(r, 2).value = u.namaAtm;
@@ -365,16 +417,46 @@ const tulisOlahanUlang = (wb: ExcelJS.Workbook): void => {
           } as ExcelJS.CellFormulaValue;
         }
       });
-    });
+    },
+  );
 };
 
 const HEADER_MASTER = [
-  "NO", "NO UPA", "TGL UPA", "KODE DC", "CABANG", "KODE TOKO", "NAMA TOKO", "STATUS", "JENIS BANK",
-  "NAMA KANTOR BANK", "POSISI ATM", "TGL KIRIM MESIN", "TIPE MESIN ATM", "TGL AKTIF MESIN", "NO PKS",
-  "PERIODE SEWA AWAL", "PERIODE SEWA AKHIR", "HARGA SEWA NEONBOX RP", "HARGA SEWA PER BLN RP",
-  "TOTAL HARGA SEWA RP", "KETERANGAN PPN", "TGL KIRIM PKS", "TGL PKS KEMBALI", "NO MEMO PENAGIHAN",
-  "TGL KIRIM MEMO PENAGIHAN", "TOKO LAMA", "ALASAN RELOKASI", "TGL RELOKASI", "NO ADDENDUM", "ID ATM",
-  "NO INVOICE", "TGL INVOICE", "NO BBT", "TGL BBT", "NILAI BBT RP",
+  "NO",
+  "NO UPA",
+  "TGL UPA",
+  "KODE DC",
+  "CABANG",
+  "KODE TOKO",
+  "NAMA TOKO",
+  "STATUS",
+  "JENIS BANK",
+  "NAMA KANTOR BANK",
+  "POSISI ATM",
+  "TGL KIRIM MESIN",
+  "TIPE MESIN ATM",
+  "TGL AKTIF MESIN",
+  "NO PKS",
+  "PERIODE SEWA AWAL",
+  "PERIODE SEWA AKHIR",
+  "HARGA SEWA NEONBOX RP",
+  "HARGA SEWA PER BLN RP",
+  "TOTAL HARGA SEWA RP",
+  "KETERANGAN PPN",
+  "TGL KIRIM PKS",
+  "TGL PKS KEMBALI",
+  "NO MEMO PENAGIHAN",
+  "TGL KIRIM MEMO PENAGIHAN",
+  "TOKO LAMA",
+  "ALASAN RELOKASI",
+  "TGL RELOKASI",
+  "NO ADDENDUM",
+  "ID ATM",
+  "NO INVOICE",
+  "TGL INVOICE",
+  "NO BBT",
+  "TGL BBT",
+  "NILAI BBT RP",
 ];
 
 /** Master ATM: judul di baris 1, header di baris 5, data mulai baris 6 (seperti aslinya). Hanya Ritel A. */
@@ -420,9 +502,24 @@ const tulisLaporanBulanLalu = (wb: ExcelJS.Workbook): void => {
   const lalu = nm(BULAN_LALU);
   const sebelum = nm(BULAN_LALU - 1);
   const header = [
-    "No ", "STORE", "ID", `AVG JAN-${lalu}`, "Q AVG", "KODE", "NAMA LOKASI", "CABANG", "TGL AKTIVASI", "USIA",
-    "PROPINSI", "KAB/KOTA", "WORKING DAYS", "TOTAL TXN", ...bulanTahun.map((b) => `AVG ${nm(b)}`),
-    `${lalu} VS ${sebelum}`, "% GROWTH", ...bulanTahun.map((b) => `Q ${nm(b)}`),
+    "No ",
+    "STORE",
+    "ID",
+    `AVG JAN-${lalu}`,
+    "Q AVG",
+    "KODE",
+    "NAMA LOKASI",
+    "CABANG",
+    "TGL AKTIVASI",
+    "USIA",
+    "PROPINSI",
+    "KAB/KOTA",
+    "WORKING DAYS",
+    "TOTAL TXN",
+    ...bulanTahun.map((b) => `AVG ${nm(b)}`),
+    `${lalu} VS ${sebelum}`,
+    "% GROWTH",
+    ...bulanTahun.map((b) => `Q ${nm(b)}`),
   ];
   header.forEach((h, j) => {
     ws.getCell(1, j + 1).value = h;
@@ -519,7 +616,8 @@ const ringkasan = {
   jumlah_unit: units.length,
   per_ritel: Object.fromEntries(RITEL.map((r) => [r.nama, units.filter((u) => u.ritel === r.kode).length])),
   unit_baru_bulan_lalu: units.filter((u) => u.aktivasi.getUTCFullYear() === TAHUN && u.aktivasi.getUTCMonth() + 1 === BULAN_LALU).length,
-  unit_baru_bulan_laporan: units.filter((u) => u.aktivasi.getUTCFullYear() === TAHUN && u.aktivasi.getUTCMonth() + 1 === BULAN_LAPORAN).length,
+  unit_baru_bulan_laporan: units.filter((u) => u.aktivasi.getUTCFullYear() === TAHUN && u.aktivasi.getUTCMonth() + 1 === BULAN_LAPORAN)
+    .length,
   unit_mati_bulan_laporan: units.filter((u) => u.mati !== null && u.mati <= iLaporan).length,
   unit_hari_kerja_kurang_bulan_laporan: units.filter((u) => {
     const m = u.bulan.get(iLaporan);

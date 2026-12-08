@@ -62,7 +62,13 @@ describe.skipIf(!ada)("PostgreSQL", () => {
   test("view SQL sama dengan rules.ts", async () => {
     const rows = (await sql`
       SELECT id_atm, rata_per_hari::float8 AS r, kuadran, selisih::float8 AS s, growth::float8 AS g
-      FROM dwh.v_kinerja_bulanan WHERE id_waktu = ${PERIODE}`) as { id_atm: string | number; r: number | null; kuadran: string | null; s: number | null; g: number | null }[];
+      FROM dwh.v_kinerja_bulanan WHERE id_waktu = ${PERIODE}`) as {
+      id_atm: string | number;
+      r: number | null;
+      kuadran: string | null;
+      s: number | null;
+      g: number | null;
+    }[];
     expect(rows.length).toBe(h.fakta.length);
     const peta = new Map(rows.map((x) => [Number(x.id_atm), x]));
     let beda = 0;

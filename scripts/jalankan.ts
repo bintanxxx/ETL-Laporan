@@ -18,9 +18,15 @@ const out = arg("out", "data/keluaran");
 
 const h = await jalankan({ ...berkasDefault(dir, tahun, bulan), tahun, bulan });
 console.log(h.pesan.join("\n"));
-for (const b of h.bacaan) console.log(`  ${b.profil.padEnd(24)} ${b.berkas} :: ${b.sheet ?? "-"} (${b.baris} baris)${b.fatal ? ` FATAL ${b.fatal}` : ""}`);
+for (const b of h.bacaan)
+  console.log(`  ${b.profil.padEnd(24)} ${b.berkas} :: ${b.sheet ?? "-"} (${b.baris} baris)${b.fatal ? ` FATAL ${b.fatal}` : ""}`);
 const hitung = (xs: string[]): string =>
-  Object.entries(xs.reduce<Record<string, number>>((a, x) => ({ ...a, [x]: (a[x] ?? 0) + 1 }), {}))
+  Object.entries(
+    xs.reduce<Record<string, number>>((a, x) => {
+      a[x] = (a[x] ?? 0) + 1;
+      return a;
+    }, {}),
+  )
     .map(([k, v]) => `${k}=${v}`)
     .join(", ");
 console.log(`Anomali: ${hitung(h.anomali.map((a) => a.jenis)) || "-"}`);
@@ -40,7 +46,9 @@ if (process.argv.includes("--db")) {
   const sql = koneksi();
   try {
     const r = await muatKeDb(sql, h);
-    console.log(`Database: run ${r.run_id}, periode ${r.periode}, fakta ${r.fakta_transaksi} + riwayat ${r.fakta_riwayat}, staging ${r.staging} baris`);
+    console.log(
+      `Database: run ${r.run_id}, periode ${r.periode}, fakta ${r.fakta_transaksi} + riwayat ${r.fakta_riwayat}, staging ${r.staging} baris`,
+    );
   } catch (e) {
     console.error(`Muat ke database gagal (dibatalkan, isi lama utuh): ${e instanceof Error ? e.message : String(e)}`);
     process.exitCode = 1;

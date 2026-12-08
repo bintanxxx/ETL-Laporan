@@ -28,7 +28,9 @@ const riwayat: { run_id: string; sumber: Sumber; status: string; unit: number; a
 const esc = (s: unknown): string =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 const fmt = (x: number | null | undefined, d = 0): string =>
-  x === null || x === undefined || !Number.isFinite(x) ? "-" : x.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
+  x === null || x === undefined || !Number.isFinite(x)
+    ? "-"
+    : x.toLocaleString("id-ID", { minimumFractionDigits: d, maximumFractionDigits: d });
 const pct = (x: number | null | undefined): string => (x === null || x === undefined ? "-" : `${fmt(x * 100, 1)}%`);
 const tgl = (d: Date | null): string => (d ? d.toISOString().slice(0, 10) : "-");
 const parsePeriode = (s: string): { tahun: number; bulan: number } => {
@@ -61,7 +63,15 @@ const siapkanData = async (): Promise<void> => {
 const proses = async (sumber: Sumber, periode: string): Promise<HasilRun> => {
   const { tahun, bulan } = parsePeriode(periode);
   const h = await jalankan({ ...berkasDefault(DIR[sumber], tahun, bulan), tahun, bulan });
-  riwayat.unshift({ run_id: h.run_id, sumber, status: h.status, unit: h.fakta.length, anomali: h.anomali.length, drift: h.drift.length, ms: h.durasi_ms });
+  riwayat.unshift({
+    run_id: h.run_id,
+    sumber,
+    status: h.status,
+    unit: h.fakta.length,
+    anomali: h.anomali.length,
+    drift: h.drift.length,
+    ms: h.durasi_ms,
+  });
   if (h.status === "sukses") aktif = { hasil: h, sumber };
   return h;
 };
@@ -115,7 +125,9 @@ const halaman = (path: string, judul: string, isi: string): Response => {
 
 const tabel = (kepala: string[], baris: string[][], kanan: number[] = []): string =>
   `<table><thead><tr>${kepala.map((k, i) => `<th class="${kanan.includes(i) ? "n" : ""}">${esc(k)}</th>`).join("")}</tr></thead><tbody>${
-    baris.length ? baris.map((r) => `<tr>${r.map((c, i) => `<td class="${kanan.includes(i) ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${kepala.length}"><small>Tidak ada data.</small></td></tr>`
+    baris.length
+      ? baris.map((r) => `<tr>${r.map((c, i) => `<td class="${kanan.includes(i) ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("")
+      : `<tr><td colspan="${kepala.length}"><small>Tidak ada data.</small></td></tr>`
   }</tbody></table>`;
 
 const qTag = (q: string | null): string => (q ? `<span class="q-${esc(q)}"><b>${esc(q)}</b></span>` : "-");
@@ -130,7 +142,12 @@ const pRingkasan = (h: HasilRun): string => {
   const ritel = [...new Set(f.map((x) => x.ritel ?? "(kosong)"))].sort();
   const per = ritel.map((r) => {
     const xs = f.filter((x) => (x.ritel ?? "(kosong)") === r);
-    return [esc(r), fmt(xs.length), ...labelQ.map((q) => fmt(xs.filter((x) => x.q_kini === q).length)), fmt(xs.reduce((s, x) => s + (x.avg_kini ?? 0), 0) / (xs.length || 1), 2)];
+    return [
+      esc(r),
+      fmt(xs.length),
+      ...labelQ.map((q) => fmt(xs.filter((x) => x.q_kini === q).length)),
+      fmt(xs.reduce((s, x) => s + (x.avg_kini ?? 0), 0) / (xs.length || 1), 2),
+    ];
   });
   const sebaran = labelQ.map((q) => ({ q, n: f.filter((x) => x.q_kini === q).length }));
   const maks = Math.max(1, ...sebaran.map((s) => s.n));
@@ -175,8 +192,12 @@ const pRincian = (h: HasilRun, u: URL): string => {
     provinsi: (f) => f.provinsi ?? "(kosong)",
     kuadran: (f) => f.q_kini ?? "(kosong)",
   };
-  for (const [k, v] of Object.entries(pil)) if (v && kunci[k]) xs = xs.filter((f) => (kunci[k] as (f: (typeof xs)[number]) => string)(f) === v);
-  if (cari) xs = xs.filter((f) => String(f.id_atm).includes(cari) || (f.nama_lokasi ?? "").toUpperCase().includes(cari) || f.nama_atm.includes(cari));
+  for (const [k, v] of Object.entries(pil))
+    if (v && kunci[k]) xs = xs.filter((f) => (kunci[k] as (f: (typeof xs)[number]) => string)(f) === v);
+  if (cari)
+    xs = xs.filter(
+      (f) => String(f.id_atm).includes(cari) || (f.nama_lokasi ?? "").toUpperCase().includes(cari) || f.nama_atm.includes(cari),
+    );
   const hal = Math.max(1, Number(u.searchParams.get("hal") ?? 1) || 1);
   const per = 50;
   const total = xs.length;
@@ -188,14 +209,34 @@ const pRincian = (h: HasilRun, u: URL): string => {
     return `?${p}`;
   };
   return `<form class="f">${kat.filter
-    .map((k) => `<label>${esc(kat.kelompok[k] ?? k)}<select name="${esc(k)}"><option value="">Semua</option>${nilaiFilter(h, k)
-      .map((v) => `<option ${pil[k] === v ? "selected" : ""}>${esc(v)}</option>`)
-      .join("")}</select></label>`)
+    .map(
+      (k) =>
+        `<label>${esc(kat.kelompok[k] ?? k)}<select name="${esc(k)}"><option value="">Semua</option>${nilaiFilter(h, k)
+          .map((v) => `<option ${pil[k] === v ? "selected" : ""}>${esc(v)}</option>`)
+          .join("")}</select></label>`,
+    )
     .join("")}<label>Cari ID / nama<input name="cari" value="${esc(cari)}"></label><button>Terapkan</button></form>
 <p><small>${fmt(total)} unit · halaman ${hal} dari ${Math.max(1, Math.ceil(total / per))}</small>
 ${hal > 1 ? `<a href="${qs(hal - 1)}">« sebelumnya</a>` : ""} ${hal * per < total ? `<a href="${qs(hal + 1)}">berikutnya »</a>` : ""}</p>
 <div class="scroll">${tabel(
-    ["ID", "Ritel", "Nama lokasi", "Cabang", "Provinsi", "Kab/Kota", "Aktivasi", "Usia (bln)", "Hari kerja", "Total TXN", `Avg ${BULAN_ID[bl - 2] ?? ""}`, `Avg ${BULAN_ID[bl - 1]}`, "Selisih", "% Growth", "Kuadran", "Status"],
+    [
+      "ID",
+      "Ritel",
+      "Nama lokasi",
+      "Cabang",
+      "Provinsi",
+      "Kab/Kota",
+      "Aktivasi",
+      "Usia (bln)",
+      "Hari kerja",
+      "Total TXN",
+      `Avg ${BULAN_ID[bl - 2] ?? ""}`,
+      `Avg ${BULAN_ID[bl - 1]}`,
+      "Selisih",
+      "% Growth",
+      "Kuadran",
+      "Status",
+    ],
     xs.map((f) => [
       String(f.id_atm),
       esc(f.ritel ?? "-"),
@@ -232,18 +273,25 @@ const pAnalisis = (h: HasilRun, u: URL): string => {
   const a = analisis(h, { ukuran, kelompok, filter });
   const u0 = a.ukuran[0]?.kunci ?? "jumlah_unit";
   const maks = Math.max(1e-9, ...a.baris.map((b) => Math.abs(b.nilai[u0] ?? 0)));
-  const fmtU = (k: string, v: number | null): string => (k === "rata_growth" ? pct(v) : fmt(v, k === "jumlah_unit" || k === "total_txn" ? 0 : 2));
+  const fmtU = (k: string, v: number | null): string =>
+    k === "rata_growth" ? pct(v) : fmt(v, k === "jumlah_unit" || k === "total_txn" ? 0 : 2);
   return `<p><small>Ukuran, pengelompokan, dan filter hanya dari daftar putih <code>config/katalog_analisis.yaml</code>. Pilihan di luar katalog ditolak.</small></p>
 <form class="f"><label>Ukuran<span>${Object.entries(kat.ukuran)
-    .map(([k, l]) => `<label style="flex-direction:row;gap:4px;color:#1d2330"><input type="checkbox" name="ukuran" value="${esc(k)}" ${ukuran.includes(k) ? "checked" : ""}>${esc(l)}</label>`)
+    .map(
+      ([k, l]) =>
+        `<label style="flex-direction:row;gap:4px;color:#1d2330"><input type="checkbox" name="ukuran" value="${esc(k)}" ${ukuran.includes(k) ? "checked" : ""}>${esc(l)}</label>`,
+    )
     .join("")}</span></label>
 <label>Kelompokkan menurut<select name="kelompok">${Object.entries(kat.kelompok)
     .map(([k, l]) => `<option value="${esc(k)}" ${k === kelompok ? "selected" : ""}>${esc(l)}</option>`)
     .join("")}</select></label>
 ${kat.filter
-  .map((k) => `<label>Filter ${esc(kat.kelompok[k] ?? k)}<select name="f_${esc(k)}"><option value="">Semua</option>${nilaiFilter(h, k)
-    .map((v) => `<option ${filter[k] === v ? "selected" : ""}>${esc(v)}</option>`)
-    .join("")}</select></label>`)
+  .map(
+    (k) =>
+      `<label>Filter ${esc(kat.kelompok[k] ?? k)}<select name="f_${esc(k)}"><option value="">Semua</option>${nilaiFilter(h, k)
+        .map((v) => `<option ${filter[k] === v ? "selected" : ""}>${esc(v)}</option>`)
+        .join("")}</select></label>`,
+  )
   .join("")}<button>Tampilkan</button></form>
 <div class="scroll">${tabel(
     [a.label_kelompok, ...a.ukuran.map((x) => x.label), ""],
@@ -263,17 +311,39 @@ const pAudit = (h: HasilRun, u: URL): string => {
   const hitung = jenisA.map((j) => [esc(j), fmt(h.anomali.filter((a) => a.jenis === j).length)]);
   return `<h2>Run log</h2>${tabel(
     ["Run", "Sumber", "Status", "Unit", "Anomali", "Drift", "Durasi (ms)"],
-    riwayat.map((r) => [esc(r.run_id), esc(NAMA_SUMBER[r.sumber]), `<span class="tag ${r.status === "sukses" ? "y" : "t"}">${esc(r.status)}</span>`, fmt(r.unit), fmt(r.anomali), fmt(r.drift), fmt(r.ms)]),
+    riwayat.map((r) => [
+      esc(r.run_id),
+      esc(NAMA_SUMBER[r.sumber]),
+      `<span class="tag ${r.status === "sukses" ? "y" : "t"}">${esc(r.status)}</span>`,
+      fmt(r.unit),
+      fmt(r.anomali),
+      fmt(r.drift),
+      fmt(r.ms),
+    ]),
     [3, 4, 5, 6],
   )}
 <h2>Pembacaan sumber lewat profil</h2>${tabel(
     ["Profil", "Berkas", "Sheet ditemukan", "Baris staging", "Status"],
-    h.bacaan.map((b) => [esc(b.profil), esc(b.berkas), esc(b.sheet ?? "-"), fmt(b.baris), b.fatal ? `<span class="tag t">${esc(b.fatal)}</span>` : `<span class="tag y">ok</span>`]),
+    h.bacaan.map((b) => [
+      esc(b.profil),
+      esc(b.berkas),
+      esc(b.sheet ?? "-"),
+      fmt(b.baris),
+      b.fatal ? `<span class="tag t">${esc(b.fatal)}</span>` : `<span class="tag y">ok</span>`,
+    ]),
     [3],
   )}
 <h2>Schema drift (${fmt(h.drift.length)})</h2>${tabel(
     ["Profil", "Berkas", "Sheet", "Jenis", "Kolom", "Skor", "Detail"],
-    h.drift.map((d) => [esc(d.profil), esc(d.berkas), esc(d.sheet), `<span class="tag w">${esc(d.jenis)}</span>`, esc(d.kolom ?? "-"), d.skor === null ? "-" : fmt(d.skor, 2), esc(d.detail)]),
+    h.drift.map((d) => [
+      esc(d.profil),
+      esc(d.berkas),
+      esc(d.sheet),
+      `<span class="tag w">${esc(d.jenis)}</span>`,
+      esc(d.kolom ?? "-"),
+      d.skor === null ? "-" : fmt(d.skor, 2),
+      esc(d.detail),
+    ]),
     [5],
   )}
 <h2>Anomali (${fmt(h.anomali.length)})</h2>
@@ -281,7 +351,15 @@ const pAudit = (h: HasilRun, u: URL): string => {
 <form class="f"><label>Jenis<select name="jenis"><option value="">Semua</option>${jenisA.map((j) => `<option ${j === pilA ? "selected" : ""}>${esc(j)}</option>`).join("")}</select></label><button>Saring</button></form>
 <div class="scroll">${tabel(
     ["Berkas", "Sheet", "Baris", "Jenis", "Kolom", "Nilai", "Keterangan"],
-    an.map((a) => [esc(a.berkas), esc(a.sheet), fmt(a.baris), `<span class="tag t">${esc(a.jenis)}</span>`, esc(a.kolom ?? "-"), esc(a.nilai ?? "-"), esc(a.keterangan)]),
+    an.map((a) => [
+      esc(a.berkas),
+      esc(a.sheet),
+      fmt(a.baris),
+      `<span class="tag t">${esc(a.jenis)}</span>`,
+      esc(a.kolom ?? "-"),
+      esc(a.nilai ?? "-"),
+      esc(a.keterangan),
+    ]),
     [2],
   )}</div>`;
 };
@@ -292,12 +370,24 @@ const pRekon = (h: HasilRun): string => {
   return `<p><small>Sistem menghitung ulang bulan ${esc(bl)} dari sheet transaksi bulan lalu, lalu membandingkannya dengan nilai sel di laporan ${esc(bl)} (laporan jadi). Perbedaan hari kerja berasal dari asumsi sementara metode hari kerja (keputusan terbuka K1/K2): mesin yang sempat libur di tengah bulan belum bisa dideteksi dari sheet Data AO.</small></p>
 ${tabel(
   ["Kolom laporan", "Cocok", "Dibandingkan", "Akurasi", ""],
-  h.rekonsiliasi.map((r) => [esc(r.kolom), fmt(r.cocok), fmt(r.total), pct(r.cocok / (r.total || 1)), `<span class="bar" style="width:${Math.round((r.cocok / (r.total || 1)) * 200)}px"></span>`]),
+  h.rekonsiliasi.map((r) => [
+    esc(r.kolom),
+    fmt(r.cocok),
+    fmt(r.total),
+    pct(r.cocok / (r.total || 1)),
+    `<span class="bar" style="width:${Math.round((r.cocok / (r.total || 1)) * 200)}px"></span>`,
+  ]),
   [1, 2, 3],
 )}
 ${h.rekonsiliasi
   .filter((r) => r.beda.length)
-  .map((r) => `<h2>Contoh beda: ${esc(r.kolom)}</h2>${tabel(["ID", "Laporan jadi", "Sistem"], r.beda.slice(0, 15).map((b) => [String(b.id), esc(b.laporan), esc(b.sistem)]))}`)
+  .map(
+    (r) =>
+      `<h2>Contoh beda: ${esc(r.kolom)}</h2>${tabel(
+        ["ID", "Laporan jadi", "Sistem"],
+        r.beda.slice(0, 15).map((b) => [String(b.id), esc(b.laporan), esc(b.sistem)]),
+      )}`,
+  )
   .join("")}`;
 };
 
@@ -305,14 +395,22 @@ const pEvaluasi = (): string => {
   const man = muatManifest(join(DIR.injeksi, "manifest.json"));
   if (!man) return `<div class="err">Manifest injeksi belum ada. Jalankan <code>bun run injeksi</code>.</div>`;
   const a = aktif;
-  if (!a || a.sumber !== "injeksi")
+  if (a?.sumber !== "injeksi")
     return `<p>Manifest berisi ${man.length} mutasi yang disuntikkan secara deterministik ke salinan data dummy.</p>
 <form method="post" action="/proses"><input type="hidden" name="sumber" value="injeksi"><input type="hidden" name="periode" value="${esc(PERIODE_AWAL)}"><input type="hidden" name="ke" value="/evaluasi"><button class="btn alt">Proses data injeksi dan hitung recall</button></form>`;
   const e = evaluasi(a.hasil, man);
   return `<div class="cards"><div class="card"><div class="v">${pct(e.recall.anomali)}</div><div class="l">Recall anomali</div></div><div class="card"><div class="v">${pct(e.recall.drift)}</div><div class="l">Recall drift</div></div><div class="card"><div class="v">${pct(e.recall.total)}</div><div class="l">Recall total</div></div></div>
 <h2>Mutasi vs deteksi</h2>${tabel(
     ["ID", "Kategori", "Berkas / sheet", "Baris", "Disuntikkan", "Terdeteksi", "Bukti"],
-    e.mutasi.map((m) => [esc(m.id), esc(m.kategori), `${esc(m.berkas)}<br><small>${esc(m.sheet)}</small>`, fmt(m.baris), esc(m.keterangan), m.terdeteksi ? `<span class="tag y">ya</span>` : `<span class="tag t">tidak</span>`, esc(m.bukti ?? "-")]),
+    e.mutasi.map((m) => [
+      esc(m.id),
+      esc(m.kategori),
+      `${esc(m.berkas)}<br><small>${esc(m.sheet)}</small>`,
+      fmt(m.baris),
+      esc(m.keterangan),
+      m.terdeteksi ? `<span class="tag y">ya</span>` : `<span class="tag t">tidak</span>`,
+      esc(m.bukti ?? "-"),
+    ]),
   )}
 <p><small>Walau format berubah (header berganti nama, header bergeser, sheet berganti nama), laporan tetap dihasilkan tanpa mengubah kode: hanya profil yang mengenali perubahan dan mencatatnya.</small></p>`;
 };
@@ -359,7 +457,13 @@ const router = async (req: Request): Promise<Response> => {
     if (sumber === "unggahan") await simpanUnggahan(form, periode);
     const h = await proses(sumber, periode);
     if (h.status !== "sukses")
-      return halaman("/proses", "Proses", pProses(`<div class="err"><b>Proses gagal, data aktif tidak diubah.</b><br>${h.pesan.map(esc).join("<br>")}<br><small>Lihat detail di Audit.</small></div>`));
+      return halaman(
+        "/proses",
+        "Proses",
+        pProses(
+          `<div class="err"><b>Proses gagal, data aktif tidak diubah.</b><br>${h.pesan.map(esc).join("<br>")}<br><small>Lihat detail di Audit.</small></div>`,
+        ),
+      );
     const ke = String(form.get("ke") ?? "/");
     return new Response(null, { status: 303, headers: { location: ke === "/evaluasi" ? "/evaluasi" : "/" } });
   }
@@ -405,7 +509,11 @@ Bun.serve({
       return await router(req);
     } catch (e) {
       console.error(e);
-      return halaman(new URL(req.url).pathname, "Terjadi kesalahan", `<div class="err">${esc(e instanceof Error ? e.message : String(e))}</div><p><a href="/">Kembali</a></p>`);
+      return halaman(
+        new URL(req.url).pathname,
+        "Terjadi kesalahan",
+        `<div class="err">${esc(e instanceof Error ? e.message : String(e))}</div><p><a href="/">Kembali</a></p>`,
+      );
     }
   },
 });

@@ -4,16 +4,16 @@
  * Metadata workbook tetap agar dua cetakan identik (reproduksibilitas).
  */
 import ExcelJS from "exceljs";
+import { analisis } from "./analisis.ts";
 import { BULAN_ID, type HasilRun } from "./pipeline.ts";
 import { rumusKuadran } from "./rules.ts";
-import { analisis } from "./analisis.ts";
 
 const tebal = (ws: ExcelJS.Worksheet, baris = 1): void => {
   ws.getRow(baris).font = { bold: true };
 };
 
 export const tulisLaporan = async (h: HasilRun): Promise<Buffer> => {
-  const { tahun, bulan } = h.masukan;
+  const { bulan } = h.masukan;
   const kq = h.params.kuadran;
   const wb = new ExcelJS.Workbook();
   wb.creator = "laporan-atm-etl";
@@ -29,9 +29,24 @@ export const tulisLaporan = async (h: HasilRun): Promise<Buffer> => {
   const kini = BULAN_ID[bulan - 1] ?? "";
   const lalu = BULAN_ID[bulan - 2] ?? "";
   const header = [
-    "No ", "STORE", "ID", `AVG JAN-${kini}`, "Q AVG", "KODE", "NAMA LOKASI", "CABANG", "TGL AKTIVASI", "USIA",
-    "PROPINSI", "KAB/KOTA", "WORKING DAYS", "TOTAL TXN", ...bln.map((b) => `AVG ${b}`),
-    `${kini} VS ${lalu}`, "% GROWTH", ...bln.map((b) => `Q ${b}`),
+    "No ",
+    "STORE",
+    "ID",
+    `AVG JAN-${kini}`,
+    "Q AVG",
+    "KODE",
+    "NAMA LOKASI",
+    "CABANG",
+    "TGL AKTIVASI",
+    "USIA",
+    "PROPINSI",
+    "KAB/KOTA",
+    "WORKING DAYS",
+    "TOTAL TXN",
+    ...bln.map((b) => `AVG ${b}`),
+    `${kini} VS ${lalu}`,
+    "% GROWTH",
+    ...bln.map((b) => `Q ${b}`),
   ];
   header.forEach((t, j) => {
     ws.getCell(1, j + 1).value = t;
@@ -124,7 +139,7 @@ export const tulisLaporan = async (h: HasilRun): Promise<Buffer> => {
   dr.addRow(["Profil", "Berkas", "Sheet", "Jenis", "Kolom", "Skor", "Detail"]);
   tebal(dr);
   for (const d of h.drift) dr.addRow([d.profil, d.berkas, d.sheet, d.jenis, d.kolom, d.skor, d.detail]);
-  for (const s of [an, dr]) s.columns.forEach((c) => (c.width = 22));
+  for (const s of [an, dr]) for (const c of s.columns) c.width = 22;
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 };

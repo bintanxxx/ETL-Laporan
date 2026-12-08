@@ -22,12 +22,12 @@ export const evaluasi = (h: HasilRun, manifest: Mutasi[]): HasilEvaluasi => {
   const mutasi = manifest.map((m) => {
     let bukti: string | null = null;
     if (m.kategori === "anomali") {
-      const a = h.anomali.find((x) => x.berkas === m.berkas && x.sheet === m.sheet && x.baris === m.baris && m.cocok_jenis.includes(x.jenis));
+      const a = h.anomali.find(
+        (x) => x.berkas === m.berkas && x.sheet === m.sheet && x.baris === m.baris && m.cocok_jenis.includes(x.jenis),
+      );
       if (a) bukti = `${a.jenis}: ${a.keterangan}`;
     } else {
-      const d = h.drift.find(
-        (x) => x.berkas === m.berkas && m.cocok_jenis.includes(x.jenis) && (m.kolom === null || x.kolom === m.kolom),
-      );
+      const d = h.drift.find((x) => x.berkas === m.berkas && m.cocok_jenis.includes(x.jenis) && (m.kolom === null || x.kolom === m.kolom));
       if (d) bukti = `${d.jenis}: ${d.detail}`;
     }
     return { ...m, terdeteksi: bukti !== null, bukti };
