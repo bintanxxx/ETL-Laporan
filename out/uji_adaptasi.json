@@ -1,0 +1,13 @@
+{
+  "drift_perlu_konfirmasi_sebelum": [
+    "laporan_bulanan.tgl_aktivasi <- \"TGL AKTIF\""
+  ],
+  "drift_perlu_konfirmasi_sesudah": 0,
+  "unit_sebelum": 289,
+  "unit_sesudah": 289,
+  "status_sesudah": "sukses",
+  "baris_profil_berubah": 1,
+  "berkas_profil": 4,
+  "baris_kode_berubah": 0,
+  "waktu_proses_menit": 0.016
+}

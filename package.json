@@ -13,6 +13,7 @@
     "injeksi": "bun scripts/injeksi.ts",
     "evaluasi": "bun scripts/evaluasi.ts",
     "uji-waktu": "bun scripts/uji_waktu.ts",
+    "uji-adaptasi": "bun scripts/uji_adaptasi.ts",
     "db:env": "bash scripts/buat_env.sh",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
