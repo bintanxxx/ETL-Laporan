@@ -64,10 +64,19 @@ bun test && bun run lint && bun run typecheck
 - **Reproduksibilitas:** isi dua cetakan identik; fakta identik setelah dua kali muat.
 - **Adaptasi format:** kolom berganti nama yang perlu konfirmasi diselesaikan dengan 1 baris profil (alias), 0 baris kode.
 
-UJI_WAKTU
+| Unit | Baris transaksi | Buat dummy | Pipeline | Tulis Excel | Muat DB |
+|---|---|---|---|---|---|
+| 1.000 | 973 | 1,6 s | 1,0 s | 0,6 s | 0,5 s |
+| 10.000 | 9.729 | 15,3 s | 7,7 s | 7,4 s | 3,6 s |
+| 100.000 | — | tidak selesai dalam 30 menit | — | — | — |
+
+Pipeline sampai 10 ribu unit tumbuh kira-kira linear. Uji 100 ribu **belum terukur**: generator data dummy
+(`scripts/buat_dummy.ts`) tidak selesai dalam batas 30 menit, jadi pipeline-nya tidak sempat diuji. Hambatannya
+di pembuat data, bukan di pipeline, tetapi itu belum dibuktikan.
 
 ## Yang belum selesai
 
+- S5-07: ukuran 100 ribu unit belum terukur (generator dummy terlalu lambat; perlu dioptimalkan atau dijalankan lebih lama).
 - Tugas pemilik: S0-04 (folder privat), S1-01 (berkas contoh asli), S1-05 (wawancara K1–K12), S1-06 (persetujuan model data), seluruh W-xx.
 - S5-08: baseline waktu manual (butuh K12).
 - Verifikasi rujukan sel dan analisis berkas pada berkas contoh **asli** (dokumen ditulis dari dummy).
