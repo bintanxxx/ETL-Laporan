@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import ExcelJS from "exceljs";
-import { berkasDefault } from "../src/sumber.ts";
 import { dataDariHasil, tulisLaporan } from "../src/laporan.ts";
 import { jalankan } from "../src/pipeline.ts";
 import { rekonsiliasi, samaNilai } from "../src/rekonsiliasi.ts";
+import { berkasDefault } from "../src/sumber.ts";
 import { urutBaris } from "../src/urutan.ts";
 import { lembarDariLarik } from "../src/workbook.ts";
 
@@ -38,8 +38,17 @@ describe("urutan dan kesamaan nilai", () => {
     expect(samaNilai(" a", "a ")).toBe(true);
   });
   test("rekonsiliasi berpasangan lewat kunci", () => {
-    const a = lembarDariLarik("A", [["ID", "X"], [1, 10], [2, 20]]);
-    const s = lembarDariLarik("A", [["ID", "X"], [2, 20], [1, 11], [3, 0]]);
+    const a = lembarDariLarik("A", [
+      ["ID", "X"],
+      [1, 10],
+      [2, 20],
+    ]);
+    const s = lembarDariLarik("A", [
+      ["ID", "X"],
+      [2, 20],
+      [1, 11],
+      [3, 0],
+    ]);
     const r = rekonsiliasi(a, s, { kunci: "ID" });
     expect(r.baris_berpasangan).toBe(2);
     expect(r.hanya_sistem).toEqual(["3"]);
