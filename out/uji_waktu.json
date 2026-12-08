@@ -1,0 +1,22 @@
+[
+  {
+    "unit": 1000,
+    "baris_transaksi": 973,
+    "buat_dummy_ms": 1558,
+    "pipeline_ms": 1015,
+    "tulis_excel_ms": 642,
+    "muat_db_ms": 501,
+    "status": "sukses",
+    "mode_baca": "biasa"
+  },
+  {
+    "unit": 10000,
+    "baris_transaksi": 9729,
+    "buat_dummy_ms": 15332,
+    "pipeline_ms": 7711,
+    "tulis_excel_ms": 7431,
+    "muat_db_ms": 3636,
+    "status": "sukses",
+    "mode_baca": "streaming"
+  }
+]
