@@ -60,8 +60,8 @@ Satu tugas = satu hal yang selesai dalam 1 sampai 3 hari. Centang `[x]` bila sel
 
 ## Sprint 5: katalog analisis, dashboard, evaluasi
 
-- [ ] S5-01 `config/katalog_analisis.yaml` (ukuran, pengelompokan, filter) (0.5)
-- [ ] S5-02 Pembangun query dari katalog, tanpa injeksi SQL, dengan uji (1.5)
+- [x] S5-01 `config/katalog_analisis.yaml` (ukuran, pengelompokan, filter) (0.5)
+- [x] S5-02 Pembangun query dari katalog, tanpa injeksi SQL, dengan uji (1.5)
 - [ ] S5-03 Dashboard: halaman Ringkasan, Rincian, Audit dengan koneksi DB (1.5)
 - [ ] S5-04 Halaman unggah dan jalankan proses (1.5)
 - [ ] S5-05 Halaman status proses, anomali, dan drift (1)

@@ -8,8 +8,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { SQL } from "bun";
 import { analisis } from "../src/analisis.ts";
+import { analisisDb } from "../src/db/analisis_sql.ts";
 import { idWaktu, muatKeDb } from "../src/db/muat.ts";
-import { SkemaParams } from "../src/konfigurasi.ts";
+import { muatKatalog, SkemaParams } from "../src/konfigurasi.ts";
 import { type HasilRun, jalankan } from "../src/pipeline.ts";
 import { muatParams } from "../src/rules.ts";
 import { berkasDefault } from "../src/sumber.ts";
@@ -150,6 +151,31 @@ describe.skipIf(!db)("PostgreSQL", () => {
         expect(dekat(r?.g, b.nilai.rata_growth ?? null)).toBe(true);
       }
     }
+  }, 120_000);
+
+  test("analisis katalog via SQL sama dengan memori; nilai filter jahat hanya parameter", async () => {
+    const kat = muatKatalog();
+    const ukuran = Object.keys(kat.ukuran);
+    for (const kel of Object.keys(kat.kelompok)) {
+      for (const filter of [{} as Record<string, string>, { kuadran: h.params.kuadran[0]?.label ?? "" }]) {
+        const db2 = await analisisDb(sql, kat, { ukuran, kelompok: kel, filter }, PERIODE);
+        const mem = analisis(h, { ukuran, kelompok: kel, filter });
+        expect(db2.map((b) => b.kelompok).sort()).toEqual(mem.baris.map((b) => b.kelompok).sort());
+        for (const b of mem.baris) {
+          const d = db2.find((x) => x.kelompok === b.kelompok);
+          for (const u of ukuran) expect(dekat(d?.nilai[u], b.nilai[u] ?? null)).toBe(true);
+        }
+      }
+    }
+    const jahat = await analisisDb(
+      sql,
+      kat,
+      { ukuran: ["jumlah_unit"], kelompok: "ritel", filter: { ritel: "x'; DROP TABLE dwh.fact_kinerja_bulanan; --" } },
+      PERIODE,
+    );
+    expect(jahat).toEqual([]);
+    const n = (await sql`SELECT count(*)::int AS n FROM dwh.fact_kinerja_bulanan`) as { n: number }[];
+    expect(n[0]?.n).toBeGreaterThan(0);
   }, 120_000);
 
   test("ambang kuadran berversi: bulan laporan memakai versi baru, bulan lampau versi lama", async () => {
