@@ -6,6 +6,10 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { analisis, muatKatalog, nilaiFilter } from "./analisis.ts";
+import { analisisDb } from "./db/analisis_sql.ts";
+import { dataDariDb } from "./db/baca.ts";
+import { dbTersedia, koneksi } from "./db/koneksi.ts";
+import { idWaktu, muatKeDb } from "./db/muat.ts";
 import { evaluasi, muatManifest } from "./evaluasi.ts";
 import { dataDariHasil, tulisLaporan } from "./laporan.ts";
 import { BULAN_ID, type HasilRun, jalankan } from "./pipeline.ts";
@@ -20,6 +24,11 @@ const NAMA_SUMBER: Record<Sumber, string> = {
   injeksi: "Data dummy + kesalahan disuntikkan",
   unggahan: "Berkas unggahan",
 };
+
+// Mode database: bila DATABASE_URL terhubung, setiap proses sukses dimuat ke dwh dan halaman Analisis,
+// Riwayat, serta unduhan Excel membaca dari database. Tanpa database, dashboard tetap jalan di memori.
+const sqlDb = (await dbTersedia()) ? koneksi() : null;
+let pesanDb = "";
 
 let aktif: { hasil: HasilRun; sumber: Sumber } | null = null;
 const riwayat: { run_id: string; sumber: Sumber; status: string; unit: number; anomali: number; drift: number; ms: number }[] = [];
@@ -72,7 +81,17 @@ const proses = async (sumber: Sumber, periode: string): Promise<HasilRun> => {
     drift: h.drift.length,
     ms: h.durasi_ms,
   });
-  if (h.status === "sukses") aktif = { hasil: h, sumber };
+  if (h.status === "sukses") {
+    aktif = { hasil: h, sumber };
+    if (sqlDb) {
+      try {
+        const r = await muatKeDb(sqlDb, h);
+        pesanDb = `Dimuat ke database: run ${r.run_id}, ${r.fakta_transaksi} fakta.`;
+      } catch (e) {
+        pesanDb = `Muat ke database gagal (dibatalkan, isi lama utuh): ${e instanceof Error ? e.message : String(e)}`;
+      }
+    }
+  }
   return h;
 };
 
@@ -108,6 +127,7 @@ const MENU: [string, string][] = [
   ["/audit", "Audit"],
   ["/rekonsiliasi", "Rekonsiliasi"],
   ["/evaluasi", "Evaluasi"],
+  ["/riwayat", "Riwayat"],
   ["/proses", "Proses"],
 ];
 
@@ -259,7 +279,7 @@ ${hal > 1 ? `<a href="${qs(hal - 1)}">« sebelumnya</a>` : ""} ${hal * per < tot
   )}</div>`;
 };
 
-const pAnalisis = (h: HasilRun, u: URL): string => {
+const pAnalisis = async (h: HasilRun, u: URL): Promise<string> => {
   const kat = muatKatalog();
   const ukuranDipilih = u.searchParams.getAll("ukuran").filter((x) => x in kat.ukuran);
   const ukuran = ukuranDipilih.length ? ukuranDipilih : ["jumlah_unit", "rata_per_hari"];
@@ -271,11 +291,16 @@ const pAnalisis = (h: HasilRun, u: URL): string => {
     if (nilaiFilter(h, k).includes(v)) filter[k] = v;
   }
   const a = analisis(h, { ukuran, kelompok, filter });
+  const sumberData = sqlDb ? "database (query dari daftar putih, parameter terikat)" : "memori";
+  if (sqlDb) {
+    const rows = await analisisDb(sqlDb, kat, { ukuran, kelompok, filter }, idWaktu(h.masukan.tahun, h.masukan.bulan));
+    a.baris = rows;
+  }
   const u0 = a.ukuran[0]?.kunci ?? "jumlah_unit";
   const maks = Math.max(1e-9, ...a.baris.map((b) => Math.abs(b.nilai[u0] ?? 0)));
   const fmtU = (k: string, v: number | null): string =>
     k === "rata_growth" ? pct(v) : fmt(v, k === "jumlah_unit" || k === "total_txn" ? 0 : 2);
-  return `<p><small>Ukuran, pengelompokan, dan filter hanya dari daftar putih <code>config/katalog_analisis.yaml</code>. Pilihan di luar katalog ditolak.</small></p>
+  return `<p><small>Ukuran, pengelompokan, dan filter hanya dari daftar putih <code>config/katalog_analisis.yaml</code>. Pilihan di luar katalog ditolak. Sumber: ${sumberData}.</small></p>
 <form class="f"><label>Ukuran<span>${Object.entries(kat.ukuran)
     .map(
       ([k, l]) =>
@@ -446,6 +471,41 @@ const simpanUnggahan = async (form: FormData, periode: string): Promise<void> =>
 };
 
 // ---------- router ----------
+const pRiwayat = async (): Promise<string> => {
+  if (!sqlDb)
+    return `<div class="info">Database tidak terhubung; riwayat di bawah hanya dari sesi ini.</div>${tabel(
+      ["Run", "Sumber", "Status", "Unit", "Anomali", "Drift", "ms"],
+      riwayat.map((r) => [esc(r.run_id), esc(NAMA_SUMBER[r.sumber]), esc(r.status), fmt(r.unit), fmt(r.anomali), fmt(r.drift), fmt(r.ms)]),
+      [3, 4, 5, 6],
+    )}`;
+  const rows = (await sqlDb`
+    SELECT run_id, periode, status, mulai, durasi_ms, jumlah_unit, jumlah_anomali, jumlah_drift
+    FROM audit.run_log ORDER BY mulai DESC LIMIT 50`) as {
+    run_id: string;
+    periode: number;
+    status: string;
+    mulai: Date;
+    durasi_ms: number | null;
+    jumlah_unit: number | null;
+    jumlah_anomali: number | null;
+    jumlah_drift: number | null;
+  }[];
+  return `${pesanDb ? `<div class="info">${esc(pesanDb)}</div>` : ""}${tabel(
+    ["Run", "Periode", "Status", "Mulai", "ms", "Unit", "Anomali", "Drift"],
+    rows.map((r) => [
+      esc(r.run_id),
+      String(r.periode),
+      `<span class="tag ${r.status === "sukses" ? "y" : r.status === "gagal" ? "t" : "w"}">${esc(r.status)}</span>`,
+      esc(r.mulai.toISOString().replace("T", " ").slice(0, 19)),
+      fmt(r.durasi_ms),
+      fmt(r.jumlah_unit),
+      fmt(r.jumlah_anomali),
+      fmt(r.jumlah_drift),
+    ]),
+    [4, 5, 6, 7],
+  )}`;
+};
+
 const router = async (req: Request): Promise<Response> => {
   const u = new URL(req.url);
   const p = u.pathname;
@@ -478,13 +538,16 @@ const router = async (req: Request): Promise<Response> => {
     case "/rincian":
       return halaman(p, "Rincian unit", pRincian(h, u));
     case "/analisis":
-      return halaman(p, "Analisis pilihan (katalog)", pAnalisis(h, u));
+      return halaman(p, "Analisis pilihan (katalog)", await pAnalisis(h, u));
+    case "/riwayat":
+      return halaman(p, "Riwayat proses (audit.run_log)", await pRiwayat());
     case "/audit":
       return halaman(p, "Audit: run log, drift, anomali", pAudit(h, u));
     case "/rekonsiliasi":
       return halaman(p, "Rekonsiliasi dengan laporan jadi", pRekon(h));
     case "/unduh": {
-      const buf = await tulisLaporan(dataDariHasil(h));
+      const data = sqlDb ? await dataDariDb(sqlDb, h.masukan.tahun, h.masukan.bulan, h.params) : dataDariHasil(h);
+      const buf = await tulisLaporan(data);
       const nama = `laporan_atm_${h.masukan.tahun}-${String(h.masukan.bulan).padStart(2, "0")}.xlsx`;
       return new Response(new Uint8Array(buf), {
         headers: {

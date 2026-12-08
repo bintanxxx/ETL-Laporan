@@ -62,10 +62,10 @@ Satu tugas = satu hal yang selesai dalam 1 sampai 3 hari. Centang `[x]` bila sel
 
 - [x] S5-01 `config/katalog_analisis.yaml` (ukuran, pengelompokan, filter) (0.5)
 - [x] S5-02 Pembangun query dari katalog, tanpa injeksi SQL, dengan uji (1.5)
-- [ ] S5-03 Dashboard: halaman Ringkasan, Rincian, Audit dengan koneksi DB (1.5)
-- [ ] S5-04 Halaman unggah dan jalankan proses (1.5)
-- [ ] S5-05 Halaman status proses, anomali, dan drift (1)
-- [ ] S5-06 Halaman analisis pilihan dari katalog dan unduh Excel (2)
+- [x] S5-03 Dashboard: halaman Ringkasan, Rincian, Audit dengan koneksi DB (1.5)
+- [x] S5-04 Halaman unggah dan jalankan proses (1.5)
+- [x] S5-05 Halaman status proses, anomali, dan drift (1)
+- [x] S5-06 Halaman analisis pilihan dari katalog dan unduh Excel (2)
 - [ ] S5-07 Uji waktu pipeline pada 1 ribu, 10 ribu, 100 ribu baris (data contoh diperbanyak dengan replikasi baris ber-ID baru) (1)
 - [ ] S5-08 Ukur waktu manual vs otomatis dan usaha adaptasi saat format sumber berubah (1.5)
 - [ ] S5-09 Opsional: satu berkas program dengan `bun build --compile` (1)
@@ -83,7 +83,7 @@ Dibuat cepat untuk demo ke dosen, di atas data dummy, **tanpa PostgreSQL** (pipe
 - [x] D-07 Dashboard `bun run demo`: Ringkasan, Rincian, Analisis, Audit, Rekonsiliasi, Evaluasi, Proses/unggah — dasar S5-03 s.d. S5-06
 - [x] D-08 Injektor 11 mutasi + manifest, evaluasi recall (`scripts/injeksi.ts`, `src/evaluasi.ts`) — S2-10; uji otomatis S2-11 belum
 - [x] D-09a PostgreSQL di Docker, migrasi 001-005 + checksum, pemuat idempoten satu transaksi, `docs/kamus_data.md`, uji idempoten/rollback/view SQL = rules.ts (2026-12-02) — S0-03, S1-07, S3-02, S3-08; dasar S1-06 (kamus data perlu ditinjau pemilik), S3-01, S3-04, S3-05, S3-07
-- [ ] D-09b Dashboard dan laporan Excel membaca dari database; uji untuk profil, pipeline, injektor
+- [x] D-09b Dashboard dan laporan Excel membaca dari database; uji untuk profil, pipeline, injektor
 - [x] D-10 Pasang Biome dan zod (disetujui pemilik 2026-12-09 lewat `CLAUDE.md`)
 
 ## Penulisan (dikerjakan belakangan, ruang kerja terpisah)
