@@ -49,9 +49,14 @@ Perintah lain:
 | `bun run dummy` | Buat data dummy di `data/contoh/` (lihat `docs/data_dummy.md`) |
 | `bun run injeksi` | Salin dummy ke `data/injeksi/` dan suntikkan 11 kesalahan + `manifest.json` (lihat `docs/injektor.md`) |
 | `bun run proses -- --periode 2026-08 [--dir data/injeksi]` | Jalankan pipeline dari terminal, tulis laporan ke `data/keluaran/` |
-| `bun test`, `bun run typecheck` | Uji dan cek tipe |
+| `bun run evaluasi` | Recall deteksi pada `data/injeksi/` terhadap manifest (`out/evaluasi_recall.json`) |
+| `bun run rekonsiliasi` | Akurasi sel laporan sistem vs laporan jadi dummy (`docs/rekonsiliasi.md`) |
+| `bun run uji-waktu -- --n 1000,10000,100000 [--db]` | Uji waktu pipeline (`out/uji_waktu.json`) |
+| `bun run uji-adaptasi` | Usaha adaptasi saat format berubah: hanya profil yang diubah (`out/uji_adaptasi.json`) |
+| `bun run build` | Opsional: satu berkas program `dist/etl-dashboard` (dijalankan dari folder repo) |
+| `bun test`, `bun run lint`, `bun run typecheck` | Uji, lint, dan cek tipe |
 
-Halaman dashboard: **Ringkasan**, **Rincian unit**, **Analisis** (dari katalog), **Audit** (run log, drift, anomali), **Rekonsiliasi** (hitungan sistem vs laporan jadi), **Evaluasi** (recall injektor), **Proses** (jalankan atau unggah tiga berkas `.xlsx`).
+Halaman dashboard: **Riwayat** (audit.run_log, bila database terhubung), **Ringkasan**, **Rincian unit**, **Analisis** (dari katalog), **Audit** (run log, drift, anomali), **Rekonsiliasi** (hitungan sistem vs laporan jadi), **Evaluasi** (recall injektor), **Proses** (jalankan atau unggah tiga berkas `.xlsx`).
 
 ### Database (PostgreSQL di Docker)
 
@@ -65,7 +70,7 @@ bun run db:psql             # buka konsol SQL
 
 Model data dan alasan desainnya: `docs/kamus_data.md`. Uji database (`tests/db.test.ts`) otomatis dilewati bila database belum menyala.
 
-Penyimpanan di prototipe: berkas unggahan disimpan di `data/unggahan/` (tertimpa tiap unggah); hasil proses hanya di memori dan hilang saat server mati; laporan Excel dibuat saat diunduh. Gunakan data dummy saja; data asli tidak boleh ditaruh di folder repo.
+Bila `DATABASE_URL` di `.env` terhubung, dashboard memuat setiap proses sukses ke database; halaman Analisis (query dari daftar putih katalog), Riwayat, dan unduhan Excel membaca dari database. Tanpa database, dashboard tetap jalan di memori. Tanpa Docker, PostgreSQL 16 lewat apt juga bisa (isi `DATABASE_URL` sesuai). Berkas unggahan disimpan di `data/unggahan/` (tertimpa tiap unggah). Gunakan data dummy saja; data asli tidak boleh ditaruh di folder repo.
 
 ## Struktur
 

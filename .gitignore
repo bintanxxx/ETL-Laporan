@@ -13,3 +13,4 @@ sumber_sheet_asli/
 node_modules/
 dist/
 *.log
+out/
