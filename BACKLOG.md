@@ -19,33 +19,33 @@ Satu tugas = satu hal yang selesai dalam 1 sampai 3 hari. Centang `[x]` bila sel
 - [ ] S1-05 Daftar pertanyaan terbuka di `docs/keputusan_terbuka.md`; (pemilik) wawancara bapak untuk menjawabnya (1)
 - [ ] S1-06 Desain model data di `docs/kamus_data.md` (grain, fakta, dimensi, tiga schema); (pemilik) tinjau dan setujui (1)
 - [x] S1-07 `sql/001`-`004`: schema dan tabel; runner `migrate` dengan checksum (1.5)
-- [ ] S1-08 `config/params.yaml` dengan ambang dari rumus contoh, dibaca dan divalidasi zod (0.5)
-- [ ] S1-09 Tulis aturan di `src/rules.ts`, test-first, termasuk batas kuadran dan kasus tepi (1.5)
-- [ ] S1-10 Snapshot referensi provinsi dan kab/kota publik beserta metadata sumber (1)
+- [x] S1-08 `config/params.yaml` dengan ambang dari rumus contoh, dibaca dan divalidasi zod (0.5) — skema zod `src/konfigurasi.ts`; asumsi K-xx ditambahkan sebagai kunci baru
+- [x] S1-09 Tulis aturan di `src/rules.ts`, test-first, termasuk batas kuadran dan kasus tepi (1.5) — `tests/rules.test.ts`, `tests/konfigurasi.test.ts`
+- [x] S1-10 Snapshot referensi provinsi dan kab/kota publik beserta metadata sumber (1) — `config/referensi/wilayah.csv` + `wilayah.meta.yaml` (Kepmendagri 300.2.2-2138/2025, perlu verifikasi ke lampiran resmi)
 
 ## Sprint 2: profil sumber, ingest, validasi (inti penelitian)
 
-- [ ] S2-01 Spesifikasi profil sumber di `docs/profil_sumber.md` dan skema zod (1)
-- [ ] S2-02 Pembaca workbook: daftar sheet, deteksi baris header, nilai cache rumus, streaming untuk berkas besar (1.5)
-- [ ] S2-03 Pemeta kolom berdasarkan profil (alias, posisi, tipe) (1.5)
-- [ ] S2-04 Deteksi schema drift (hilang, baru, pindah, berganti nama) ke `audit.log_drift` (1.5)
-- [ ] S2-05 Pemetaan semiotomatis dengan skor keyakinan; di bawah ambang diminta konfirmasi (2)
-- [ ] S2-06 Muat ke `staging` sebagai teks beserta berkas, sheet, baris, `run_id` (1)
-- [ ] S2-07 Validasi zod dan lintas baris: kelengkapan, tipe, duplikat, hari kerja nol (1.5)
-- [ ] S2-08 Normalisasi wilayah dan deteksi nama ritel di kolom provinsi (1.5)
-- [ ] S2-09 `audit.log_anomali`, `audit.run_log`, dan metrik kualitas per berkas (1)
+- [x] S2-01 Spesifikasi profil sumber di `docs/profil_sumber.md` dan skema zod (1) — `docs/profil_sumber.md`, `SkemaProfil`
+- [x] S2-02 Pembaca workbook: daftar sheet, deteksi baris header, nilai cache rumus, streaming untuk berkas besar (1.5) — `src/workbook.ts` (biasa/streaming; perbaikan bug exceljs hasil rumus 0)
+- [x] S2-03 Pemeta kolom berdasarkan profil (alias, posisi, tipe) (1.5) — `tests/profil.test.ts`
+- [x] S2-04 Deteksi schema drift (hilang, baru, pindah, berganti nama) ke `audit.log_drift` (1.5)
+- [x] S2-05 Pemetaan semiotomatis dengan skor keyakinan; di bawah ambang diminta konfirmasi (2) — konfirmasi manusia di `data/profil/konfirmasi.yaml`
+- [x] S2-06 Muat ke `staging` sebagai teks beserta berkas, sheet, baris, `run_id` (1)
+- [x] S2-07 Validasi zod dan lintas baris: kelengkapan, tipe, duplikat, hari kerja nol (1.5) — `src/validasi.ts`, `tests/validasi.test.ts`
+- [x] S2-08 Normalisasi wilayah dan deteksi nama ritel di kolom provinsi (1.5) — `src/wilayah.ts`; teks sumber tidak diubah, kode baku ditambahkan
+- [x] S2-09 `audit.log_anomali`, `audit.run_log`, dan metrik kualitas per berkas (1) — `audit.metrik_kualitas` (sql/006)
 - [x] S2-10 Injektor kesalahan dan manifest ground truth (anomali dan drift) (2)
 - [ ] S2-11 Uji: injektor mengubah tepat titik yang tercatat; recall anomali dan drift terhadap manifest (1)
 
 ## Sprint 3: data warehouse dan transformasi
 
-- [ ] S3-01 Muat dimensi gerai, wilayah, ritel, waktu (1.5)
+- [x] S3-01 Muat dimensi gerai, wilayah, ritel, waktu (1.5)
 - [x] S3-02 Muat `fact_kinerja_bulanan` per periode, idempoten dalam satu transaksi (1.5)
-- [ ] S3-03 Riwayat bulan sebelumnya dari sumber rekap; `param_kuadran` berversi per tanggal berlaku (1.5)
-- [ ] S3-04 SQL rata-rata per hari, kuadran, usia terhadap tanggal acuan (1.5)
-- [ ] S3-05 SQL selisih dan pertumbuhan dengan aturan unit baru dari konfigurasi (1)
-- [ ] S3-06 SQL rekap per provinsi, kab/kota, ritel, cabang, sebaran kuadran (2)
-- [ ] S3-07 Uji silang: hasil SQL sama dengan `rules.ts` (1)
+- [x] S3-03 Riwayat bulan sebelumnya dari sumber rekap; `param_kuadran` berversi per tanggal berlaku (1.5) — riwayat dari laporan lalu lalu olahan ulang (K10); `kuadran_versi_lain`
+- [x] S3-04 SQL rata-rata per hari, kuadran, usia terhadap tanggal acuan (1.5) — `dwh.v_kinerja_bulanan`, `dwh.v_laporan_bulanan` (sql/006)
+- [x] S3-05 SQL selisih dan pertumbuhan dengan aturan unit baru dari konfigurasi (1)
+- [x] S3-06 SQL rekap per provinsi, kab/kota, ritel, cabang, sebaran kuadran (2) — `v_rekap_provinsi`, `_kab_kota`, `_ritel`, `_cabang`, `v_sebaran_kuadran`
+- [x] S3-07 Uji silang: hasil SQL sama dengan `rules.ts` (1) — `tests/db.test.ts` (per unit dan rekap)
 - [x] S3-08 Uji idempoten dan rollback (kegagalan di tengah muat mempertahankan isi lama) (1)
 
 ## Sprint 4: laporan Excel dan rekonsiliasi

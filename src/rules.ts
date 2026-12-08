@@ -2,29 +2,10 @@
  * Aturan bisnis murni. Ambang dan aturan kasus tepi dibaca dari config/params.yaml (tidak ditulis di kode).
  * Tanggal acuan selalu argumen; tidak ada tanggal sistem.
  */
-import { readFileSync } from "node:fs";
-import { parse } from "yaml";
+import type { Kuadran, Params } from "./konfigurasi.ts";
 
-export type Kuadran = { label: string; min: number | null; max: number | null };
-export type Params = {
-  kuadran_berlaku_mulai: string;
-  kuadran: Kuadran[];
-  ritel: { kode: string; nama: string }[];
-  hari_kerja: { metode: "kalender_sejak_aktivasi" };
-  unit_baru: { growth: "kosong" | "div0" };
-  kelompok_usia: { label: string; max: number | null }[];
-};
-
-export const muatParams = (berkas = "config/params.yaml"): Params => {
-  const p = parse(readFileSync(berkas, "utf8")) as Params;
-  if (!Array.isArray(p.kuadran) || p.kuadran.length === 0) throw new Error("params.kuadran kosong");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(p.kuadran_berlaku_mulai))) throw new Error("params.kuadran_berlaku_mulai harus YYYY-MM-DD");
-  if (!Array.isArray(p.ritel)) throw new Error("params.ritel wajib");
-  if (p.hari_kerja?.metode !== "kalender_sejak_aktivasi") throw new Error("params.hari_kerja.metode tidak dikenal");
-  if (p.unit_baru?.growth !== "kosong" && p.unit_baru?.growth !== "div0") throw new Error("params.unit_baru.growth tidak dikenal");
-  if (!Array.isArray(p.kelompok_usia)) throw new Error("params.kelompok_usia wajib");
-  return p;
-};
+export type { Kuadran, Params } from "./konfigurasi.ts";
+export { muatParams } from "./konfigurasi.ts";
 
 /** Label kuadran untuk rata-rata per hari; batas bawah inklusif, batas atas eksklusif. */
 export const labelKuadran = (kuadran: Kuadran[], x: number | null): string | null => {
@@ -66,6 +47,19 @@ export const rataRata = (xs: (number | null)[]): number | null => {
   const a = xs.filter((x): x is number => x !== null);
   return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
 };
+
+/** Tanggal acuan usia dan versi parameter (params.usia.acuan; K9). */
+export const tanggalAcuan = (p: Params, tahun: number, bulan: number): Date => {
+  switch (p.usia.acuan) {
+    case "akhir_bulan":
+      return akhirBulan(tahun, bulan);
+  }
+};
+
+export type StatusUnit = "AKTIF" | "BARU" | "MATI";
+/** MATI bila total transaksi bulan ini 0; BARU bila tidak punya nilai bulan lalu; selain itu AKTIF. */
+export const statusUnit = (total: number, avgLalu: number | null): StatusUnit =>
+  total === 0 ? "MATI" : avgLalu === null ? "BARU" : "AKTIF";
 
 /** Selisih bulan ini - bulan lalu (Excel menganggap kosong = 0). */
 export const selisih = (kini: number | null, lalu: number | null): number | null => (kini === null ? null : kini - (lalu ?? 0));

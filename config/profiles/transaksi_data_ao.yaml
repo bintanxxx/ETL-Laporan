@@ -21,6 +21,8 @@ kolom:
     wajib: true
 abaikan_pola:
   - '^\d+( \d+)?$'
+# Kolom yang harus unik (cek duplikat).
+kunci: [nama_atm]
 toleransi:
   otomatis: 0.85
   konfirmasi: 0.6

@@ -3,22 +3,22 @@
  * hanya boleh dari daftar putih; kunci yang tidak dikenal ditolak. Versi demo menghitung di memori;
  * saat pindah ke SQL, daftar putih yang sama dipakai untuk menyusun query.
  */
-import { readFileSync } from "node:fs";
-import { parse } from "yaml";
-import type { Fakta, HasilRun } from "./pipeline.ts";
-import { kelompokUsia, rataRata } from "./rules.ts";
 
-export type Katalog = { ukuran: Record<string, string>; kelompok: Record<string, string>; filter: string[] };
-export const muatKatalog = (): Katalog => parse(readFileSync("config/katalog_analisis.yaml", "utf8")) as Katalog;
+import { muatKatalog } from "./konfigurasi.ts";
+import type { Fakta, HasilRun } from "./pipeline.ts";
+import { rataRata } from "./rules.ts";
+
+export { type Katalog, muatKatalog } from "./konfigurasi.ts";
 
 type FnKelompok = (f: Fakta, h: HasilRun) => string | null;
 const KELOMPOK: Record<string, FnKelompok> = {
   ritel: (f) => f.ritel,
-  provinsi: (f) => f.provinsi,
-  kab_kota: (f) => f.kab_kota,
+  // Pengelompokan wilayah memakai nama baku (src/wilayah.ts); teks sumber bila tidak dikenali.
+  provinsi: (f) => f.provinsi_baku ?? f.provinsi,
+  kab_kota: (f) => f.kab_kota_baku ?? f.kab_kota,
   cabang: (f) => f.cabang,
   kuadran: (f) => f.q_kini,
-  kelompok_usia: (f, h) => kelompokUsia(h.params.kelompok_usia, f.usia),
+  kelompok_usia: (f) => f.kelompok_usia,
 };
 const UKURAN: Record<string, (fs: Fakta[]) => number | null> = {
   jumlah_unit: (fs) => fs.length,

@@ -30,6 +30,8 @@ abaikan_pola:
   - "^Q "
   - " VS "
   - "GROWTH"
+# Kolom yang harus unik (cek duplikat).
+kunci: [id_atm]
 toleransi:
   otomatis: 0.85
   konfirmasi: 0.6

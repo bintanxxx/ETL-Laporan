@@ -25,9 +25,16 @@ kolom:
     posisi: 4
     tipe: tanggal
     wajib: false
+# Rata-rata transaksi per hari per bulan; baris 2 berisi tahun (label_offset 1) -> kunci "avg:JAN 2026".
+seri:
+  - nama: avg
+    pola: "^(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)$"
+    label_offset: 1
 abaikan_pola:
-  - "^(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|AVERAGE)$"
+  - "^AVERAGE$"
   - "^BATCH$"
+# Kolom yang harus unik (cek duplikat).
+kunci: [id_atm, nama_atm]
 toleransi:
   otomatis: 0.85
   konfirmasi: 0.6

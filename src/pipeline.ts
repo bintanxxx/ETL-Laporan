@@ -1,38 +1,59 @@
 /**
- * Pipeline ETL (versi demo, di memori): baca lewat profil -> staging -> validasi -> fakta unit-bulan.
- * Baris bermasalah tidak dibuang diam-diam: dicatat sebagai anomali. Perubahan format dicatat sebagai drift.
- * Catatan: versi ini belum memuat ke PostgreSQL (BACKLOG S1-07, S3-02); struktur data mengikuti grain unit-bulan.
+ * Pipeline ETL satu periode (di memori). Tahap:
+ *   1. buka workbook (biasa/streaming)             src/workbook.ts
+ *   2. baca lewat profil sumber + deteksi drift     src/profil.ts
+ *   3. validasi tipe, domain, duplikat              src/validasi.ts
+ *   4. normalisasi wilayah                          src/wilayah.ts
+ *   5. fakta unit-bulan dengan aturan bisnis        src/rules.ts (ambang dari config/params.yaml)
+ *   6. metrik kualitas per berkas dan rekonsiliasi bulan lalu
+ * Hasilnya dimuat ke PostgreSQL oleh src/db/muat.ts. Baris bermasalah tidak dibuang diam-diam
+ * (anomali) dan perubahan format dicatat (drift).
  */
 import { basename } from "node:path";
-import ExcelJS from "exceljs";
-import { angka, type Nilai, norm, tanggal, teks } from "./excel.ts";
-import { type BarisStaging, bacaDenganProfil, type Drift, type HasilBaca, muatProfil } from "./profil.ts";
+import { type Nilai, norm } from "./excel.ts";
+import { type Kuadran, kuadranBerlaku, muatParams, type Params } from "./konfigurasi.ts";
+import {
+  type BarisStaging,
+  bacaDenganProfil,
+  type Drift,
+  type HasilBaca,
+  KONFIRMASI_KOSONG,
+  type Konfirmasi,
+  muatProfil,
+  type Profil,
+  sheetRelevan,
+} from "./profil.ts";
 import {
   akhirBulan,
   growth,
   hariKerja,
+  kelompokUsia,
   labelKuadran,
-  muatParams,
-  type Params,
   rataPerHari,
   rataRata,
+  type StatusUnit,
   selisih,
+  statusUnit,
+  tanggalAcuan,
   usiaBulan,
 } from "./rules.ts";
+import { type Anomali, type BarisBersih, tampil, validasi } from "./validasi.ts";
+import { muatReferensi, normalisasiWilayah } from "./wilayah.ts";
+import { type BukuKerja, bukaBukuKerja } from "./workbook.ts";
+
+export type { Anomali } from "./validasi.ts";
 
 export const BULAN_ID = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGS", "SEP", "OKT", "NOV", "DES"] as const;
-const BULAN_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+export const BULAN_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
 
-export type Masukan = { transaksi: string; master: string; laporanLalu: string; tahun: number; bulan: number };
-
-export type Anomali = {
-  berkas: string;
-  sheet: string;
-  baris: number | null;
-  jenis: string;
-  kolom: string | null;
-  nilai: string | null;
-  keterangan: string;
+export type Masukan = { transaksi: string; master: string | null; laporanLalu: string; tahun: number; bulan: number };
+export type OpsiJalan = {
+  params?: Params;
+  konfirmasi?: Konfirmasi;
+  modeBaca?: "biasa" | "streaming" | "otomatis";
+  dirProfil?: string;
+  /** Pengenal proses; bawaan acak (metadata audit, tidak memengaruhi nilai laporan). */
+  runId?: string;
 };
 
 export type Fakta = {
@@ -45,23 +66,44 @@ export type Fakta = {
   cabang: string | null;
   provinsi: string | null;
   kab_kota: string | null;
+  kode_provinsi: string | null;
+  provinsi_baku: string | null;
+  kode_kab_kota: string | null;
+  kab_kota_baku: string | null;
   tgl_aktivasi: Date | null;
   usia: number | null;
+  kelompok_usia: string | null;
   hari_kerja: number;
   total_txn: number;
-  avg: (number | null)[]; // indeks 0 = Januari ... bulan laporan
+  /** indeks 0 = Januari ... bulan laporan (tahun laporan). */
+  avg: (number | null)[];
   avg_ytd: number | null;
   q_ytd: string | null;
   q: (string | null)[];
+  avg_lalu: number | null;
   avg_kini: number | null;
   q_kini: string | null;
   selisih: number | null;
   growth: number | null;
-  status: "AKTIF" | "BARU" | "MATI";
+  status: StatusUnit;
+  status_master: string | null;
   sumber_baris: string;
 };
 
 export type Rekon = { kolom: string; cocok: number; total: number; beda: { id: number; laporan: string; sistem: string }[] };
+export type Bacaan = { profil: string; berkas: string; sheet: string | null; baris: number; fatal: string | null };
+export type MetrikKualitas = {
+  profil: string;
+  berkas: string;
+  sheet: string | null;
+  baris_dibaca: number;
+  baris_valid: number;
+  baris_ditolak: number;
+  jumlah_anomali: number;
+  jumlah_drift: number;
+  /** Persentase sel terisi pada kolom profil yang terpetakan (0..1). */
+  kelengkapan: number | null;
+};
 
 export type HasilRun = {
   run_id: string;
@@ -70,32 +112,41 @@ export type HasilRun = {
   masukan: Masukan;
   tanggal_acuan: Date;
   durasi_ms: number;
-  bacaan: { profil: string; berkas: string; sheet: string | null; baris: number; fatal: string | null }[];
+  bacaan: Bacaan[];
   staging: (BarisStaging & { profil: string })[];
   fakta: Fakta[];
   anomali: Anomali[];
   drift: Drift[];
+  metrik: MetrikKualitas[];
   rekonsiliasi: Rekon[];
   params: Params;
+  /** Ambang kuadran yang berlaku untuk bulan laporan. */
+  kuadran: Kuadran[];
 };
 
-const bukaWorkbook = async (berkas: string): Promise<ExcelJS.Workbook> => {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.readFile(berkas);
-  return wb;
+const pad = (n: number): string => String(n).padStart(2, "0");
+export const kunciBulan = (t: number, b: number): string => `${t}-${pad(b)}`;
+const bulanSebelum = (t: number, b: number): [number, number] => (b === 1 ? [t - 1, 12] : [t, b - 1]);
+const iso = (d: Date): string => d.toISOString().slice(0, 10);
+
+/** Nomor bulan (1..12) dari label bulan Indonesia atau Inggris tiga huruf. */
+export const nomorBulan = (label: string): number | null => {
+  const x = label.trim().toUpperCase().slice(0, 3);
+  const i = BULAN_ID.indexOf(x as (typeof BULAN_ID)[number]);
+  if (i >= 0) return i + 1;
+  const j = BULAN_EN.findIndex((b) => b.toUpperCase() === x);
+  return j >= 0 ? j + 1 : null;
 };
 
-const kunciNama = (s: string): string => s.trim().toUpperCase().replace(/\s+/g, " ");
-const tampil = (v: Nilai): string | null => (v === null ? null : v instanceof Date ? v.toISOString().slice(0, 10) : String(v));
-
-export const jalankan = async (m: Masukan): Promise<HasilRun> => {
+export const jalankan = async (m: Masukan, opsi: OpsiJalan = {}): Promise<HasilRun> => {
   const t0 = performance.now();
-  const params = muatParams();
-  // Pengenal proses unik (metadata audit, tidak memengaruhi nilai laporan).
-  const run_id = `${m.tahun}-${String(m.bulan).padStart(2, "0")}-${crypto.randomUUID().slice(0, 8)}`;
-  const acuan = akhirBulan(m.tahun, m.bulan);
-  const blnLalu = m.bulan === 1 ? 12 : m.bulan - 1;
-  const thnLalu = m.bulan === 1 ? m.tahun - 1 : m.tahun;
+  const params = opsi.params ?? muatParams();
+  const konfirmasi = opsi.konfirmasi ?? KONFIRMASI_KOSONG;
+  const dirProfil = opsi.dirProfil ?? "config/profiles";
+  const run_id = opsi.runId ?? `${m.tahun}-${pad(m.bulan)}-${crypto.randomUUID().slice(0, 8)}`;
+  const acuan = tanggalAcuan(params, m.tahun, m.bulan);
+  const [thnLalu, blnLalu] = bulanSebelum(m.tahun, m.bulan);
+  const kuadranBulan = (t: number, b: number): Kuadran[] => kuadranBerlaku(params, iso(akhirBulan(t, b)));
   const hasil: HasilRun = {
     run_id,
     status: "sukses",
@@ -108,241 +159,281 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
     fakta: [],
     anomali: [],
     drift: [],
+    metrik: [],
     rekonsiliasi: [],
     params,
-  };
-  const anomali = (
-    b: BarisStaging | null,
-    berkas: string,
-    sheet: string,
-    jenis: string,
-    kolom: string | null,
-    nilai: Nilai,
-    ket: string,
-  ): void => {
-    hasil.anomali.push({
-      berkas: b?.berkas ?? berkas,
-      sheet: b?.sheet ?? sheet,
-      baris: b?.baris ?? null,
-      jenis,
-      kolom,
-      nilai: tampil(nilai),
-      keterangan: ket,
-    });
+    kuadran: [],
   };
   const selesai = (): HasilRun => {
     hasil.durasi_ms = Math.round(performance.now() - t0);
     return hasil;
   };
+  const gagal = (pesan: string): HasilRun => {
+    hasil.status = "gagal";
+    hasil.pesan.push(pesan);
+    return selesai();
+  };
+  try {
+    hasil.kuadran = kuadranBulan(m.tahun, m.bulan);
+  } catch (e) {
+    return gagal(e instanceof Error ? e.message : String(e));
+  }
+  const anomali = (b: BarisStaging, jenis: string, kolom: string | null, nilai: Nilai, ket: string): void => {
+    hasil.anomali.push({ berkas: b.berkas, sheet: b.sheet, baris: b.baris, jenis, kolom, nilai: tampil(nilai), keterangan: ket });
+  };
 
-  // 1. Buka berkas
-  const wbs = new Map<string, ExcelJS.Workbook>();
-  for (const f of [m.transaksi, m.master, m.laporanLalu]) {
+  // 1. Profil dan buka berkas (hanya sheet yang mungkin dipakai profil yang disimpan)
+  const prof: Record<string, Profil> = {};
+  for (const id of ["transaksi_data_ao", "transaksi_olahan_ulang", "master_atm", "laporan_bulanan"])
+    prof[id] = muatProfil(`${dirProfil}/${id}.yaml`);
+  const P = (id: string): Profil => prof[id] as Profil;
+  const varsKini = { bulan_en: BULAN_EN[m.bulan - 1] ?? "", tahun: String(m.tahun) };
+  const varsLalu = { bulan_en: BULAN_EN[blnLalu - 1] ?? "", tahun: String(thnLalu) };
+  const wbs = new Map<string, BukuKerja>();
+  const daftar: [string | null, Profil[], Record<string, string>[]][] = [
+    [m.transaksi, [P("transaksi_data_ao"), P("transaksi_olahan_ulang")], [varsKini, varsLalu]],
+    [m.master, [P("master_atm")], [{}]],
+    [m.laporanLalu, [P("laporan_bulanan")], [{}]],
+  ];
+  for (const [f, ps, vars] of daftar) {
+    if (f === null) continue;
     try {
-      wbs.set(f, await bukaWorkbook(f));
+      wbs.set(f, await bukaBukuKerja(f, { mode: opsi.modeBaca ?? "otomatis", pilihLembar: sheetRelevan(ps, vars) }));
     } catch (e) {
-      hasil.status = "gagal";
       hasil.pesan.push(`Berkas ${basename(f)} tidak bisa dibuka: ${e instanceof Error ? e.message : String(e)}`);
+      hasil.status = "gagal";
     }
   }
   if (hasil.status === "gagal") return selesai();
 
-  // 2. Baca lewat profil
-  const baca = (profil: string, berkas: string, vars: Record<string, string> = {}): HasilBaca => {
-    const wb = wbs.get(berkas) as ExcelJS.Workbook;
-    const r = bacaDenganProfil(wb, muatProfil(`config/profiles/${profil}.yaml`), basename(berkas), vars);
+  // 2. Baca lewat profil, 3. validasi
+  const baca = (id: string, berkas: string | null, vars: Record<string, string> = {}): { r: HasilBaca; valid: BarisBersih[] } => {
+    const kosong: HasilBaca = {
+      profil: id,
+      sheet: null,
+      barisHeader: null,
+      peta: {},
+      baris: [],
+      drift: [],
+      fatal: "Berkas tidak diberikan",
+    };
+    const wb = berkas ? wbs.get(berkas) : undefined;
+    const r = wb ? bacaDenganProfil(wb, P(id), vars, konfirmasi) : kosong;
     hasil.drift.push(...r.drift);
-    hasil.bacaan.push({ profil, berkas: basename(berkas), sheet: r.sheet, baris: r.baris.length, fatal: r.fatal });
-    for (const b of r.baris) hasil.staging.push({ ...b, profil });
-    return r;
+    hasil.bacaan.push({ profil: id, berkas: berkas ? basename(berkas) : "-", sheet: r.sheet, baris: r.baris.length, fatal: r.fatal });
+    for (const b of r.baris) hasil.staging.push({ ...b, profil: id });
+    const v = validasi(P(id), r.baris);
+    hasil.anomali.push(...v.anomali);
+    const kolomPeta = Object.keys(r.peta);
+    const sel = r.baris.length * kolomPeta.length;
+    const terisi = r.baris.reduce((s, b) => s + kolomPeta.filter((k) => b.nilai[k] !== null && b.nilai[k] !== undefined).length, 0);
+    hasil.metrik.push({
+      profil: id,
+      berkas: berkas ? basename(berkas) : "-",
+      sheet: r.sheet,
+      baris_dibaca: r.baris.length,
+      baris_valid: v.valid.length,
+      baris_ditolak: v.ditolak,
+      jumlah_anomali: v.anomali.length,
+      jumlah_drift: r.drift.length,
+      kelengkapan: sel ? terisi / sel : null,
+    });
+    return { r, valid: v.valid };
   };
-  const aoKini = baca("transaksi_data_ao", m.transaksi, { bulan_en: BULAN_EN[m.bulan - 1] ?? "", tahun: String(m.tahun) });
-  const aoLalu = baca("transaksi_data_ao", m.transaksi, { bulan_en: BULAN_EN[blnLalu - 1] ?? "", tahun: String(thnLalu) });
+  const aoKini = baca("transaksi_data_ao", m.transaksi, varsKini);
+  const aoLalu = baca("transaksi_data_ao", m.transaksi, varsLalu);
   const olahan = baca("transaksi_olahan_ulang", m.transaksi);
   const master = baca("master_atm", m.master);
   const lapor = baca("laporan_bulanan", m.laporanLalu);
-  for (const [r, wajib] of [
+  for (const [x, wajib] of [
     [aoKini, true],
     [olahan, true],
     [lapor, true],
     [master, false],
     [aoLalu, false],
   ] as const) {
-    if (r.fatal) {
-      hasil.pesan.push(`${wajib ? "GAGAL" : "Peringatan"}: ${r.fatal}`);
+    if (x.r.fatal) {
+      hasil.pesan.push(`${wajib ? "GAGAL" : "Peringatan"}: ${x.r.profil}: ${x.r.fatal}`);
       if (wajib) hasil.status = "gagal";
     }
   }
   if (hasil.status === "gagal") return selesai();
 
-  // 3. Validasi dan indeks: olahan ulang (ID <-> nama ATM)
+  const num = (v: BarisBersih["v"][string] | undefined): number | null => (typeof v === "number" ? v : null);
+  const str = (v: BarisBersih["v"][string] | undefined): string | null => (typeof v === "string" ? v : null);
+  const dat = (v: BarisBersih["v"][string] | undefined): Date | null => (v instanceof Date ? v : null);
+  const kunciNama = (s: string): string => norm(s);
+
+  // Olahan ulang: ID <-> nama ATM, tanggal mulai, riwayat AVG per bulan
   const idPerNama = new Map<string, number>();
   const namaPerId = new Map<number, string>();
   const tglOlahan = new Map<number, Date>();
-  for (const b of olahan.baris) {
-    const id = angka(b.nilai.id_atm ?? null);
-    const nama = teks(b.nilai.nama_atm ?? null);
-    if (id === null || nama === null) {
-      anomali(b, "", "", "identitas_kosong", id === null ? "id_atm" : "nama_atm", null, "ID atau nama ATM kosong");
-      continue;
-    }
-    if (id === undefined) {
-      anomali(b, "", "", "id_bukan_angka", "id_atm", b.nilai.id_atm ?? null, "ID ATM bukan angka");
-      continue;
-    }
-    if (namaPerId.has(id) || idPerNama.has(kunciNama(nama))) {
-      anomali(b, "", "", "duplikat", "id_atm", id, "ID atau nama ATM sudah muncul di baris lain; baris ini diabaikan");
-      continue;
-    }
+  const riwayatOlahan = new Map<number, Map<string, number>>();
+  for (const b of olahan.valid) {
+    const id = num(b.v.id_atm) as number;
+    const nama = str(b.v.nama_atm) as string;
     idPerNama.set(kunciNama(nama), id);
     namaPerId.set(id, nama);
-    const tg = tanggal(b.nilai.tgl_mulai ?? null);
-    if (tg === undefined)
-      anomali(b, "", "", "tanggal_tidak_valid", "tgl_mulai", b.nilai.tgl_mulai ?? null, "Tanggal mulai operasi tidak sah");
-    else if (tg) tglOlahan.set(id, tg);
+    const tg = dat(b.v.tgl_mulai);
+    if (tg) tglOlahan.set(id, tg);
+    const rw = new Map<string, number>();
+    for (const [k, v] of Object.entries(b.v)) {
+      const mm = /^avg:(\w+) (\d{4})$/.exec(k);
+      const bl = mm ? nomorBulan(mm[1] as string) : null;
+      if (mm && bl && typeof v === "number") rw.set(kunciBulan(Number(mm[2]), bl), v);
+    }
+    riwayatOlahan.set(id, rw);
   }
 
-  // Laporan bulan lalu: atribut dan riwayat
+  // Laporan bulan lalu: atribut unit dan riwayat AVG (tahun laporan lalu)
   const namaRitel = new Map(params.ritel.map((r) => [r.kode, r.nama]));
   const ritelNorm = new Set(params.ritel.flatMap((r) => [norm(r.nama), norm(r.kode)]));
-  const lalu = new Map<number, BarisStaging>();
-  for (const b of lapor.baris) {
-    const id = angka(b.nilai.id_atm ?? null);
-    if (id === null || id === undefined) {
-      anomali(
-        b,
-        "",
-        "",
-        id === null ? "identitas_kosong" : "id_bukan_angka",
-        "id_atm",
-        b.nilai.id_atm ?? null,
-        "ID ATM kosong atau bukan angka",
-      );
-      continue;
-    }
-    if (lalu.has(id)) {
-      anomali(b, "", "", "duplikat", "id_atm", id, `ID ${id} sudah ada di baris ${lalu.get(id)?.baris}; baris ini diabaikan`);
-      continue;
-    }
+  const lalu = new Map<number, BarisBersih>();
+  for (const b of lapor.valid) {
+    const id = num(b.v.id_atm) as number;
     lalu.set(id, b);
-    const prov = teks(b.nilai.provinsi ?? null);
-    if (prov && ritelNorm.has(norm(prov)))
-      anomali(b, "", "", "ritel_di_provinsi", "provinsi", prov, "Nama ritel tertulis di kolom provinsi; provinsi dikosongkan");
-    if (tanggal(b.nilai.tgl_aktivasi ?? null) === undefined)
-      anomali(b, "", "", "tanggal_tidak_valid", "tgl_aktivasi", b.nilai.tgl_aktivasi ?? null, "Tanggal aktivasi tidak sah");
-    const kode = teks(b.nilai.ritel_kode ?? null);
-    if (kode && !namaRitel.has(kode.toUpperCase()))
-      anomali(b, "", "", "ritel_tidak_dikenal", "ritel_kode", kode, "Kode ritel tidak ada di params.ritel");
-  }
-
-  // Master ATM
-  const mst = new Map<number, BarisStaging>();
-  for (const b of master.baris) {
-    const id = angka(b.nilai.id_atm ?? null);
-    if (id === null || id === undefined) {
-      anomali(b, "", "", "identitas_kosong", "id_atm", b.nilai.id_atm ?? null, "ID ATM kosong atau bukan angka di master");
-      continue;
+    const prov = str(b.v.provinsi);
+    if (prov && ritelNorm.has(norm(prov))) {
+      anomali(b.asal, "ritel_di_provinsi", "provinsi", prov, "Nama ritel tertulis di kolom provinsi; provinsi dikosongkan");
+      b.v.provinsi = null;
     }
-    if (mst.has(id)) anomali(b, "", "", "duplikat", "id_atm", id, "ID ATM ganda di master");
-    else mst.set(id, b);
+    const kode = str(b.v.ritel_kode);
+    if (kode && !namaRitel.has(kode.toUpperCase()))
+      anomali(b.asal, "ritel_tidak_dikenal", "ritel_kode", kode, "Kode ritel tidak ada di params.ritel");
   }
+  const riwayatLaporan = (b: BarisBersih | undefined): Map<string, number> => {
+    const rw = new Map<string, number>();
+    if (!b) return rw;
+    for (const [k, v] of Object.entries(b.v)) {
+      const bl = k.startsWith("avg:") ? nomorBulan(k.slice(4)) : null;
+      if (bl && typeof v === "number") rw.set(kunciBulan(thnLalu, bl), v);
+    }
+    return rw;
+  };
+
+  // Master ATM (opsional)
+  const mst = new Map<number, BarisBersih>();
+  for (const b of master.valid) mst.set(num(b.v.id_atm) as number, b);
 
   // Data AO: total per nama ATM
-  const bacaAO = (r: HasilBaca, catatAnomali: boolean): Map<string, { total: number; b: BarisStaging }> => {
-    const out = new Map<string, { total: number; b: BarisStaging }>();
-    for (const b of r.baris) {
-      const nama = teks(b.nilai.nama_atm ?? null);
-      const total = angka(b.nilai.total_txn ?? null);
-      if (nama === null) {
-        if (catatAnomali) anomali(b, "", "", "identitas_kosong", "nama_atm", null, "Nama ATM kosong; baris tidak bisa dihubungkan");
-        continue;
-      }
-      if (total === undefined || total === null) {
-        if (catatAnomali)
-          anomali(b, "", "", "total_bukan_angka", "total_txn", b.nilai.total_txn ?? null, "Total transaksi kosong atau bukan angka");
-        continue;
-      }
-      const k = kunciNama(nama);
-      if (out.has(k)) {
-        if (catatAnomali)
-          anomali(b, "", "", "duplikat", "nama_atm", nama, `Nama ATM sudah ada di baris ${out.get(k)?.b.baris}; baris ini diabaikan`);
-        continue;
-      }
-      out.set(k, { total, b });
-    }
-    return out;
-  };
-  const trxKini = bacaAO(aoKini, true);
-  const trxLalu = aoLalu.fatal ? new Map<string, { total: number; b: BarisStaging }>() : bacaAO(aoLalu, false);
+  const petaAO = (x: { valid: BarisBersih[] }): Map<string, { total: number; b: BarisBersih }> =>
+    new Map(x.valid.map((b) => [kunciNama(str(b.v.nama_atm) as string), { total: num(b.v.total_txn) as number, b }]));
+  const trxKini = petaAO(aoKini);
+  const trxLalu = aoLalu.r.fatal ? new Map<string, { total: number; b: BarisBersih }>() : petaAO(aoLalu);
 
-  // 4. Fakta unit-bulan
+  // 4. Normalisasi wilayah
+  const ref = muatReferensi(params.wilayah.referensi);
+  const wilayahCache = new Map<string, ReturnType<typeof normalisasiWilayah>>();
+  const wilayah = (b: BarisBersih | undefined): ReturnType<typeof normalisasiWilayah> | null => {
+    if (!b) return null;
+    const p = str(b.v.provinsi);
+    const k = str(b.v.kab_kota);
+    const kk = JSON.stringify([p, k]);
+    let w = wilayahCache.get(kk);
+    if (!w) {
+      w = normalisasiWilayah(ref, p, k, params.wilayah.skor_minimum);
+      wilayahCache.set(kk, w);
+    }
+    if (w.status_provinsi === "tidak_dikenal" || w.status_provinsi === "ambigu")
+      anomali(
+        b.asal,
+        `provinsi_${w.status_provinsi}`,
+        "provinsi",
+        p,
+        "Provinsi tidak cocok dengan referensi wilayah; kode wilayah dikosongkan",
+      );
+    if (w.status_kab_kota === "tidak_dikenal" || w.status_kab_kota === "ambigu")
+      anomali(
+        b.asal,
+        `kab_kota_${w.status_kab_kota}`,
+        "kab_kota",
+        k,
+        "Kab/kota tidak cocok dengan referensi wilayah; kode wilayah dikosongkan",
+      );
+    if (w.tidak_konsisten)
+      anomali(
+        b.asal,
+        "wilayah_tidak_konsisten",
+        "kab_kota",
+        k,
+        `Kab/kota berada di provinsi ${w.kab_kota_baku ?? "-"} yang berbeda dari kolom provinsi`,
+      );
+    return w;
+  };
+
+  // 5. Fakta unit-bulan
   const idTerpakai = new Set<number>();
   for (const [k, { total, b }] of trxKini) {
     const id = idPerNama.get(k);
     if (id === undefined) {
-      anomali(b, "", "", "nama_tanpa_id", "nama_atm", b.nilai.nama_atm ?? null, "Nama ATM tidak ada di olahan ulang; tidak ditebak (K5)");
+      anomali(b.asal, "nama_tanpa_id", "nama_atm", b.v.nama_atm ?? null, "Nama ATM tidak ada di olahan ulang; ID tidak ditebak (K5)");
       continue;
     }
     idTerpakai.add(id);
     const l = lalu.get(id);
     const ms = mst.get(id);
-    const v = (n: string): Nilai => l?.nilai[n] ?? null;
-    const tgl = tanggal(v("tgl_aktivasi")) || tanggal(ms?.nilai.tgl_aktif ?? null) || tglOlahan.get(id) || null;
+    const tgl = dat(l?.v.tgl_aktivasi) ?? dat(ms?.v.tgl_aktif) ?? tglOlahan.get(id) ?? null;
     const hk = hariKerja(m.tahun, m.bulan, tgl);
-    if (hk <= 0) anomali(b, "", "", "hari_kerja_nol", "hari_kerja", hk, "Hari kerja 0; rata-rata per hari tidak dihitung");
+    if (hk <= 0) anomali(b.asal, "hari_kerja_nol", "hari_kerja", hk, "Hari kerja 0; rata-rata per hari dan kuadran dikosongkan (K7)");
     const avgKini = rataPerHari(total, hk);
-    const avg: (number | null)[] = BULAN_ID.slice(0, m.bulan).map((bl, i) => {
-      if (i === m.bulan - 1) return avgKini;
-      const x = angka(v(`avg:${bl}`));
-      return typeof x === "number" ? x : null;
-    });
-    const avgLalu = m.bulan >= 2 ? (avg[m.bulan - 2] ?? null) : null;
-    const prov = teks(v("provinsi"));
-    const kode = teks(v("ritel_kode"))?.toUpperCase() ?? null;
-    if (!l) anomali(b, "", "", "atribut_tidak_lengkap", null, id, "Unit tidak ada di laporan bulan lalu; atribut wilayah/ritel kosong");
+    // Riwayat menurut prioritas sumber di params.riwayat.sumber (K10)
+    const sumber = { laporan_lalu: riwayatLaporan(l), olahan_ulang: riwayatOlahan.get(id) ?? new Map<string, number>() };
+    const riwayat = (t: number, bl: number): number | null => {
+      for (const s of params.riwayat.sumber) {
+        const v = sumber[s].get(kunciBulan(t, bl));
+        if (v !== undefined) return v;
+      }
+      return null;
+    };
+    const avg = Array.from({ length: m.bulan }, (_, i) => (i === m.bulan - 1 ? avgKini : riwayat(m.tahun, i + 1)));
+    const avgLalu = riwayat(thnLalu, blnLalu);
+    if (!l) anomali(b.asal, "atribut_tidak_lengkap", null, id, "Unit tidak ada di laporan bulan lalu; atribut wilayah/ritel kosong");
+    const w = wilayah(l);
+    const kode = str(l?.v.ritel_kode)?.toUpperCase() ?? null;
     const avgYtd = rataRata(avg);
+    const usia = usiaBulan(tgl, acuan);
     hasil.fakta.push({
       id_atm: id,
       ritel_kode: kode,
       ritel: kode ? (namaRitel.get(kode) ?? null) : null,
-      kode_toko: teks(v("kode_toko")) ?? teks(ms?.nilai.kode_toko ?? null),
-      nama_lokasi: teks(v("nama_lokasi")) ?? teks(ms?.nilai.nama_toko ?? null),
+      kode_toko: str(l?.v.kode_toko) ?? str(ms?.v.kode_toko),
+      nama_lokasi: str(l?.v.nama_lokasi) ?? str(ms?.v.nama_toko),
       nama_atm: namaPerId.get(id) ?? k,
-      cabang: teks(v("cabang")) ?? teks(ms?.nilai.cabang ?? null),
-      provinsi: prov && ritelNorm.has(norm(prov)) ? null : prov,
-      kab_kota: teks(v("kab_kota")),
+      cabang: str(l?.v.cabang) ?? str(ms?.v.cabang),
+      provinsi: str(l?.v.provinsi),
+      kab_kota: str(l?.v.kab_kota),
+      kode_provinsi: w?.kode_provinsi ?? null,
+      provinsi_baku: w?.provinsi_baku ?? null,
+      kode_kab_kota: w?.kode_kab_kota ?? null,
+      kab_kota_baku: w?.kab_kota_baku ?? null,
       tgl_aktivasi: tgl,
-      usia: usiaBulan(tgl, acuan),
+      usia,
+      kelompok_usia: kelompokUsia(params.kelompok_usia, usia),
       hari_kerja: hk,
       total_txn: total,
       avg,
       avg_ytd: avgYtd,
-      q_ytd: labelKuadran(params.kuadran, avgYtd),
-      q: avg.map((x) => labelKuadran(params.kuadran, x)),
+      q_ytd: labelKuadran(hasil.kuadran, avgYtd),
+      q: avg.map((x, i) => labelKuadran(kuadranBulan(m.tahun, i + 1), x)),
+      avg_lalu: avgLalu,
       avg_kini: avgKini,
-      q_kini: labelKuadran(params.kuadran, avgKini),
+      q_kini: labelKuadran(hasil.kuadran, avgKini),
       selisih: selisih(avgKini, avgLalu),
       growth: growth(avgKini, avgLalu),
-      status: total === 0 ? "MATI" : avgLalu === null ? "BARU" : "AKTIF",
-      sumber_baris: `${b.sheet}!${b.baris}`,
+      status: statusUnit(total, avgLalu),
+      status_master: str(ms?.v.status),
+      sumber_baris: `${b.asal.sheet}!${b.asal.baris}`,
     });
   }
   for (const [id, b] of lalu)
     if (!idTerpakai.has(id))
-      anomali(
-        b,
-        "",
-        "",
-        "unit_tidak_ada_transaksi",
-        "id_atm",
-        id,
-        "Unit ada di laporan bulan lalu tetapi tidak ada di transaksi bulan ini",
-      );
+      anomali(b.asal, "unit_tidak_ada_transaksi", "id_atm", id, "Unit ada di laporan bulan lalu tetapi tidak ada di transaksi bulan ini");
   hasil.fakta.sort((a, b) => (a.ritel_kode ?? "~").localeCompare(b.ritel_kode ?? "~") || a.id_atm - b.id_atm);
 
-  // 5. Rekonsiliasi bulan lalu: hitungan sistem dari Data AO bulan lalu vs nilai di laporan bulan lalu
-  if (!aoLalu.fatal) {
+  // 6. Rekonsiliasi bulan lalu: hitungan sistem dari Data AO bulan lalu vs nilai di laporan bulan lalu
+  if (!aoLalu.r.fatal) {
     const bl = BULAN_ID[blnLalu - 1] ?? "";
+    const kq = kuadranBulan(thnLalu, blnLalu);
     const rk: Record<string, Rekon> = {};
     const cek = (kolom: string, id: number, a: string, s: string): void => {
       rk[kolom] ??= { kolom, cocok: 0, total: 0, beda: [] };
@@ -355,22 +446,15 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
     for (const [id, b] of lalu) {
       const nama = namaPerId.get(id);
       const t = nama ? trxLalu.get(kunciNama(nama)) : undefined;
-      const tgl = tanggal(b.nilai.tgl_aktivasi ?? null) || tglOlahan.get(id) || null;
+      const tgl = dat(b.v.tgl_aktivasi) ?? tglOlahan.get(id) ?? null;
       const hk = hariKerja(thnLalu, blnLalu, tgl);
       const tot = t?.total ?? null;
       const av = rataPerHari(tot, hk);
-      const aTot = angka(b.nilai.total_txn ?? null);
-      const aHk = angka(b.nilai.hari_kerja ?? null);
-      const aAv = angka(b.nilai[`avg:${bl}`] ?? null);
-      cek("TOTAL TXN", id, String(aTot ?? "-"), String(tot ?? "-"));
-      cek("WORKING DAYS", id, String(aHk ?? "-"), String(hk));
-      cek(`AVG ${bl}`, id, f(typeof aAv === "number" ? aAv : null), f(av));
-      cek(
-        `Q ${bl}`,
-        id,
-        labelKuadran(params.kuadran, typeof aAv === "number" ? aAv : null) ?? "-",
-        labelKuadran(params.kuadran, av) ?? "-",
-      );
+      const aAv = num(b.v[`avg:${bl}`]);
+      cek("TOTAL TXN", id, String(num(b.v.total_txn) ?? "-"), String(tot ?? "-"));
+      cek("WORKING DAYS", id, String(num(b.v.hari_kerja) ?? "-"), String(hk));
+      cek(`AVG ${bl}`, id, f(aAv), f(av));
+      cek(`Q ${bl}`, id, labelKuadran(kq, aAv) ?? "-", labelKuadran(kq, av) ?? "-");
     }
     hasil.rekonsiliasi = Object.values(rk);
   }
@@ -378,3 +462,7 @@ export const jalankan = async (m: Masukan): Promise<HasilRun> => {
   hasil.pesan.push(`Selesai: ${hasil.fakta.length} unit, ${hasil.anomali.length} anomali, ${hasil.drift.length} drift.`);
   return selesai();
 };
+
+/** Ubah nilai mentah staging menjadi teks (staging menyimpan apa adanya sebagai teks). */
+export const nilaiTeks = (n: Record<string, Nilai>): Record<string, string | null> =>
+  Object.fromEntries(Object.entries(n).map(([k, v]) => [k, tampil(v)]));

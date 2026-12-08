@@ -64,6 +64,7 @@ Perubahan format sumber yang terdeteksi saat membaca lewat profil (`src/profil.t
 | profil, berkas, sheet | text | Di mana drift terjadi |
 | jenis | text | `sheet_hilang`, `sheet_berganti_nama`, `header_pindah`, `kolom_hilang`, `kolom_baru`, `kolom_pindah`, `kolom_berganti_nama`, `perlu_konfirmasi` |
 | kolom | text | Kolom profil atau header baru |
+| kandidat | text | Teks header/sheet kandidat di berkas (bahan konfirmasi manusia; sql/006) |
 | skor | numeric(5,4) | Kemiripan Dice 0..1 bila relevan |
 | detail | text | Penjelasan untuk manusia |
 
@@ -79,6 +80,20 @@ Baris bermasalah yang tidak masuk fakta atau perlu perhatian.
 | kolom, nilai | text | Kolom dan nilai mentah bermasalah |
 | keterangan | text | Penjelasan dan tindakan sistem |
 
+### audit.metrik_kualitas
+Metrik kualitas per berkas/sheet per proses (sql/006, BACKLOG S2-09).
+
+| Kolom | Tipe | Arti |
+|---|---|---|
+| id | bigserial PK | |
+| run_id | text FK | |
+| profil, berkas, sheet | text | Sumber yang dibaca |
+| baris_dibaca | integer | Baris data yang terbaca lewat profil |
+| baris_valid | integer | Lolos validasi (masuk proses berikutnya) |
+| baris_ditolak | integer | Ditolak validasi (kolom wajib kosong/tidak sah, duplikat) |
+| jumlah_anomali, jumlah_drift | integer | Temuan pada sumber ini |
+| kelengkapan | numeric(6,5) | Proporsi sel terisi pada kolom profil yang terpetakan |
+
 ## staging
 
 ### staging.baris_sumber
@@ -89,7 +104,7 @@ Baris bermasalah yang tidak masuk fakta atau perlu perhatian.
 | periode | integer | Periode laporan; staging periode ini diganti saat diproses ulang |
 | profil | text | Profil sumber yang membaca (`config/profiles/*.yaml`) |
 | berkas, sheet, baris | text, text, integer | Asal-usul (lineage) |
-| nilai | jsonb | Nilai per kolom profil, apa adanya (tanggal sebagai teks ISO) |
+| nilai | jsonb | Nilai per kolom profil sebagai teks apa adanya (tanggal sebagai teks ISO `YYYY-MM-DD`) |
 | atribut_tambahan | jsonb | Kolom yang tidak dikenal profil |
 
 ## dwh
@@ -119,7 +134,10 @@ Baris bermasalah yang tidak masuk fakta atau perlu perhatian.
 | kab_kota | text | | laporan jadi, kolom KAB/KOTA |
 | cabang | text | | laporan jadi kolom CABANG; cadangan: master kolom CABANG |
 
-Unik `(provinsi, kab_kota, cabang)` dengan `NULLS NOT DISTINCT`.
+| kode_provinsi, provinsi_baku | text | Hasil normalisasi terhadap referensi wilayah (sql/006) | `config/referensi/wilayah.csv` |
+| kode_kab_kota, kab_kota_baku | text | Idem; kosong bila tidak dikenali (dicatat anomali) | `config/referensi/wilayah.csv` |
+
+Unik `(provinsi, kab_kota, cabang)` dengan `NULLS NOT DISTINCT` (teks sumber). Rekap dikelompokkan menurut nama baku agar beda penulisan tidak memecah grup; teks sumber tetap dipakai di sheet ALL laporan.
 
 ### dwh.dim_atm
 | Kolom | Tipe | Arti | Sumber |
@@ -142,7 +160,16 @@ Unik `(provinsi, kab_kota, cabang)` dengan `NULLS NOT DISTINCT`.
 | batas_bawah | numeric | Inklusif; NULL = tanpa batas |
 | batas_atas | numeric | Eksklusif; NULL = tanpa batas |
 
-Sumber nilai: `config/params.yaml` (`kuadran`, `kuadran_berlaku_mulai`), yang diambil dari rumus `IFS` di laporan jadi sheet ALL kolom Q AVG.
+Sumber nilai: `config/params.yaml` (`kuadran`, `kuadran_berlaku_mulai`, `kuadran_versi_lain`), yang diambil dari rumus `IFS` di laporan jadi sheet ALL kolom Q AVG.
+
+### dwh.param_kelompok_usia
+| Kolom | Tipe | Arti |
+|---|---|---|
+| urutan | smallint PK | |
+| label | text unik | Misalnya `< 1 tahun` |
+| batas_atas | integer | Usia (bulan) eksklusif; NULL = tanpa batas |
+
+Sumber: `config/params.yaml` `kelompok_usia`; diisi ulang setiap muat (sql/006).
 
 ### dwh.fact_kinerja_bulanan
 | Kolom | Tipe | Arti | Sumber |
@@ -155,16 +182,18 @@ Sumber nilai: `config/params.yaml` (`kuadran`, `kuadran_berlaku_mulai`), yang di
 | total_txn | bigint | Untuk baris transaksi | sheet Data AO bulan laporan, kolom di kanan "Total" |
 | rata_per_hari_sumber | numeric | Untuk baris riwayat | laporan bulan lalu, kolom AVG <BLN> |
 | run_id | text FK | | |
-| sumber_baris | text | Lineage, misalnya `Data AO Aug 31 (2026)!57` | |
+| sumber_baris | text | Lineage, misalnya `Data AO Aug 31 (2026)!57`; baris riwayat: `riwayat 2026-07` | |
+| status_master | text | Status unit di master ATM (AKTIF/OUT) bulan itu; kosong bila ritel tanpa master (sql/006) | master kolom STATUS |
 
 Constraint memastikan baris `transaksi` punya total dan hari kerja, dan baris `riwayat_laporan` punya rata-rata sumber.
 
-### Views
-- `dwh.v_kinerja_bulanan`: fakta + dimensi + `rata_per_hari` (total / hari kerja; riwayat memakai rata-rata sumber), `kuadran` (dari `param_kuadran` versi berlaku), `selisih` (kosong bulan lalu = 0, seperti Excel), `growth` (kosong bila bulan lalu kosong atau 0, K6). Implementasi kedua aturan bisnis; diuji sama dengan `src/rules.ts` (`tests/db.test.ts`).
-- `dwh.v_rekap_provinsi`: jumlah unit, total transaksi, rata-rata per hari, dan rata-rata growth per provinsi per bulan.
+### Views (sql/006)
+- `dwh.v_kinerja_bulanan`: fakta + dimensi + `rata_per_hari` (total / hari kerja; riwayat memakai rata-rata sumber), `kuadran` (dari `param_kuadran` versi berlaku pada tanggal acuan bulan itu), `selisih` (kosong bulan lalu = 0, seperti Excel), `growth` (kosong bila bulan lalu kosong atau 0, K6), `usia_bulan` (DATEDIF "M" terhadap tanggal acuan), `kelompok_usia`, `status_unit` (MATI/BARU/AKTIF). Implementasi kedua aturan bisnis; diuji sama dengan `src/rules.ts` (`tests/db.test.ts`).
+- `dwh.v_laporan_bulanan`: baris sheet ALL (hanya `asal_data = 'transaksi'`) + `avg_ytd` (rata-rata Jan..bulan itu, kosong diabaikan) dan `kuadran_ytd`.
+- `dwh.v_rekap_provinsi`, `v_rekap_kab_kota`, `v_rekap_ritel`, `v_rekap_cabang`: jumlah unit, total transaksi, rata-rata per hari, rata-rata selisih, rata-rata growth per kelompok per bulan.
+- `dwh.v_sebaran_kuadran`: jumlah unit per ritel per kuadran (termasuk `(tanpa kuadran)` untuk hari kerja 0).
 
 ## Batasan saat ini
 - Dashboard belum membaca dari database (masih di memori).
-- Usia unit dan kelompok usia belum ada di view.
 - Riwayat bulan lampau memakai wilayah/ritel terkini sebagai pendekatan.
 - Belum ada peran/hak akses database terpisah (satu pengguna `etl`).

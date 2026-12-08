@@ -32,14 +32,49 @@ ritel:
   - kode: RC
     nama: Ritel C
 
-# Hari kerja bulan laporan. ASUMSI SEMENTARA (K1, K2 terbuka): jumlah hari kalender
+# Versi ambang lain (opsional). Contoh bila ambang berubah mulai 2027:
+#   - berlaku_mulai: "2027-01-01"
+#     kuadran: [ ...daftar seperti di atas... ]
+kuadran_versi_lain: []
+
+# Hari kerja bulan laporan. ASUMSI (K1, K2 belum dijawab): jumlah hari kalender
 # sejak tanggal aktivasi (bila aktif di bulan itu) sampai akhir bulan.
 hari_kerja:
   metode: kalender_sejak_aktivasi
 
-# Unit tanpa nilai bulan sebelumnya (K6 terbuka). kosong = % growth dibiarkan kosong (bukan #DIV/0!).
+# Unit dengan hari kerja 0 (K7, ASUMSI): rata-rata per hari dan kuadran dikosongkan,
+# unit tetap tampil di laporan, dan dicatat sebagai anomali hari_kerja_nol.
+hari_kerja_nol:
+  kuadran: kosong
+
+# Unit tanpa nilai bulan sebelumnya (K6, ASUMSI). kosong = % growth dibiarkan kosong;
+# div0 = ditulis #DIV/0! seperti Excel. Unit baru tetap dihitung dalam rata-rata dan sebaran kuadran.
 unit_baru:
   growth: kosong
+
+# Tanggal acuan USIA (K9, ASUMSI): akhir bulan laporan (bukan TODAY()).
+usia:
+  acuan: akhir_bulan
+
+# Laporan Excel (K8, ASUMSI): rumus = rumus hidup beserta nilai cache; nilai = angka saja.
+# sheet_per_ritel: tambah satu sheet per ritel (struktur sama dengan ALL).
+# sheet_khusus_ritel: kode ritel yang diberi sheet tambahan berisi status dari master ATM (hanya Ritel A
+# punya master); null = tidak dibuat.
+laporan:
+  mode: rumus
+  sheet_per_ritel: true
+  sheet_khusus_ritel: RA
+
+# Sumber riwayat AVG bulan-bulan sebelumnya (K10, ASUMSI), urut prioritas:
+# laporan_lalu = kolom AVG <BLN> laporan bulan lalu; olahan_ulang = sheet olahan ulang berkas transaksi.
+riwayat:
+  sumber: [laporan_lalu, olahan_ulang]
+
+# Referensi wilayah publik (S1-10) untuk normalisasi provinsi dan kab/kota.
+# skor_minimum: kemiripan teks minimum agar nama dinormalisasi otomatis; di bawahnya dicatat anomali.
+wilayah:
+  referensi: config/referensi/wilayah.csv
+  skor_minimum: 0.85
 
 # Kelompok usia unit (bulan, DATEDIF "M" terhadap tanggal acuan). Batas atas eksklusif; null = tanpa batas.
 kelompok_usia:

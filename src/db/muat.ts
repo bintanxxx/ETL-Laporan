@@ -1,19 +1,22 @@
 /**
- * Pemuat hasil pipeline ke PostgreSQL: audit, staging, dimensi, fakta.
+ * Pemuat hasil pipeline ke PostgreSQL: audit, staging, dimensi, fakta (S2-06, S2-09, S3-01 s.d. S3-03).
  * - Satu transaksi: gagal di tengah = semua perubahan dibatalkan (rollback), isi lama utuh.
  * - Idempoten per periode: staging dan fakta periode itu dihapus lalu diisi ulang, jadi memproses
  *   periode yang sama dua kali menggantikan, bukan menggandakan.
- * - Audit (run_log, log_drift, log_anomali) ditambah, tidak dihapus: riwayat semua proses tetap ada.
+ * - Audit (run_log, log_drift, log_anomali, metrik_kualitas) ditambah, tidak dihapus.
+ * - Parameter (ambang kuadran semua versi, kelompok usia) disalin dari config/params.yaml setiap muat.
  * - Semua nilai lewat parameter terikat; nama tabel/kolom tetap di kode, bukan dari input.
  */
 import type { SQL } from "bun";
-import { BULAN_ID, type HasilRun } from "../pipeline.ts";
+import { versiKuadran } from "../konfigurasi.ts";
+import { type HasilRun, kunciBulan, nilaiTeks } from "../pipeline.ts";
 import { akhirBulan, hariDalamBulan } from "../rules.ts";
 
 export type OpsiMuat = { ujiGagalSebelumCommit?: boolean };
 export type RingkasanMuat = { run_id: string; periode: number; fakta_transaksi: number; fakta_riwayat: number; staging: number };
 
-const idWaktu = (t: number, b: number): number => t * 100 + b;
+const BULAN_ID = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGS", "SEP", "OKT", "NOV", "DES"];
+export const idWaktu = (t: number, b: number): number => t * 100 + b;
 const tglIso = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
 
 /** Sisip massal per potongan; nama tabel ditulis tetap di pemanggil (bukan string dinamis). */
@@ -45,6 +48,7 @@ const catatRun = async (tx: SQL, h: HasilRun, status: "sukses" | "gagal", pesanT
       sheet: d.sheet,
       jenis: d.jenis,
       kolom: d.kolom,
+      kandidat: d.kandidat,
       skor: d.skor,
       detail: d.detail,
     })),
@@ -63,13 +67,30 @@ const catatRun = async (tx: SQL, h: HasilRun, status: "sukses" | "gagal", pesanT
     })),
     (p) => tx`INSERT INTO audit.log_anomali ${tx(p)}`,
   );
+  await sisip(
+    h.metrik.map((m) => ({ run_id: h.run_id, ...m, kelengkapan: m.kelengkapan === null ? null : Math.round(m.kelengkapan * 1e5) / 1e5 })),
+    (p) => tx`INSERT INTO audit.metrik_kualitas ${tx(p)}`,
+  );
 };
 
 /** Catat proses gagal di audit (di luar transaksi muat, supaya catatan kegagalan tetap tersimpan). */
 export const catatGagal = async (sql: SQL, h: HasilRun, alasan: string): Promise<void> => {
   await sql.begin(async (tx) => {
-    await catatRun(tx, { ...h, run_id: h.run_id }, "gagal", [alasan]);
+    await catatRun(tx, h, "gagal", [alasan]);
   });
+};
+
+/** Salin parameter bisnis dari params.yaml ke tabel parameter (dipakai view SQL). */
+const muatParameter = async (tx: SQL, h: HasilRun): Promise<void> => {
+  for (const v of versiKuadran(h.params)) {
+    await tx`DELETE FROM dwh.param_kuadran WHERE berlaku_mulai = ${v.berlaku_mulai}`;
+    for (const [i, k] of v.kuadran.entries())
+      await tx`INSERT INTO dwh.param_kuadran (berlaku_mulai, urutan, label, batas_bawah, batas_atas)
+               VALUES (${v.berlaku_mulai}, ${i + 1}, ${k.label}, ${k.min}, ${k.max})`;
+  }
+  await tx`DELETE FROM dwh.param_kelompok_usia`;
+  for (const [i, k] of h.params.kelompok_usia.entries())
+    await tx`INSERT INTO dwh.param_kelompok_usia (urutan, label, batas_atas) VALUES (${i + 1}, ${k.label}, ${k.max})`;
 };
 
 export const muatKeDb = async (sql: SQL, h: HasilRun, opsi: OpsiMuat = {}): Promise<RingkasanMuat> => {
@@ -84,7 +105,7 @@ export const muatKeDb = async (sql: SQL, h: HasilRun, opsi: OpsiMuat = {}): Prom
       // 1. Audit
       await catatRun(tx, h, "sukses");
 
-      // 2. Staging (diganti per periode)
+      // 2. Staging (diganti per periode), nilai disimpan sebagai teks apa adanya
       await tx`DELETE FROM staging.baris_sumber WHERE periode = ${periode}`;
       await sisip(
         h.staging.map((b) => ({
@@ -94,43 +115,41 @@ export const muatKeDb = async (sql: SQL, h: HasilRun, opsi: OpsiMuat = {}): Prom
           berkas: b.berkas,
           sheet: b.sheet,
           baris: b.baris,
-          nilai: JSON.stringify(b.nilai),
-          atribut_tambahan: JSON.stringify(b.tambahan),
+          nilai: JSON.stringify(nilaiTeks(b.nilai)),
+          atribut_tambahan: JSON.stringify(nilaiTeks(b.tambahan)),
         })),
         (p) => tx`INSERT INTO staging.baris_sumber ${tx(p)}`,
       );
 
-      // 3. Dimensi ritel dan waktu
+      // 3. Parameter, dimensi ritel dan waktu
+      await muatParameter(tx, h);
       for (const r of h.params.ritel)
         await tx`INSERT INTO dwh.dim_ritel (kode, nama) VALUES (${r.kode}, ${r.nama})
                  ON CONFLICT (kode) DO UPDATE SET nama = EXCLUDED.nama`;
       const idRitel = new Map(
         ((await tx`SELECT id_ritel, kode FROM dwh.dim_ritel`) as { id_ritel: number; kode: string }[]).map((r) => [r.kode, r.id_ritel]),
       );
-      const bulanDimuat: [number, number][] = [];
-      for (let b = 1; b <= bulan; b++) bulanDimuat.push([tahun, b]);
-      if (bulan === 1) bulanDimuat.push([tahun - 1, 12]);
-      for (const [t, b] of bulanDimuat) {
+      const bulanDimuat = new Map<number, [number, number]>();
+      for (let b = 1; b <= bulan; b++) bulanDimuat.set(idWaktu(tahun, b), [tahun, b]);
+      const [tl, bl] = bulan === 1 ? [tahun - 1, 12] : [tahun, bulan - 1];
+      bulanDimuat.set(idWaktu(tl, bl), [tl, bl]);
+      for (const [id, [t, b]] of bulanDimuat) {
         const sebelum = b === 1 ? idWaktu(t - 1, 12) : idWaktu(t, b - 1);
         await tx`INSERT INTO dwh.dim_waktu (id_waktu, tahun, bulan, nama_bulan, hari_dalam_bulan, tanggal_acuan, id_waktu_sebelum)
-                 VALUES (${idWaktu(t, b)}, ${t}, ${b}, ${BULAN_ID[b - 1] ?? ""}, ${hariDalamBulan(t, b)}, ${tglIso(akhirBulan(t, b))}, ${sebelum})
+                 VALUES (${id}, ${t}, ${b}, ${BULAN_ID[b - 1] ?? ""}, ${hariDalamBulan(t, b)}, ${tglIso(akhirBulan(t, b))}, ${sebelum})
                  ON CONFLICT (id_waktu) DO NOTHING`;
       }
 
-      // 4. Parameter kuadran (versi dari params.yaml)
-      for (const [i, k] of h.params.kuadran.entries())
-        await tx`INSERT INTO dwh.param_kuadran (berlaku_mulai, urutan, label, batas_bawah, batas_atas)
-                 VALUES (${h.params.kuadran_berlaku_mulai}, ${i + 1}, ${k.label}, ${k.min}, ${k.max})
-                 ON CONFLICT (berlaku_mulai, label) DO UPDATE
-                 SET urutan = EXCLUDED.urutan, batas_bawah = EXCLUDED.batas_bawah, batas_atas = EXCLUDED.batas_atas`;
-
-      // 5. Dimensi wilayah
+      // 4. Dimensi wilayah (teks sumber + kode baku)
       const kunciW = (p: string | null, k: string | null, c: string | null): string => JSON.stringify([p, k, c]);
-      const wilayah = new Map<string, [string | null, string | null, string | null]>();
-      for (const f of h.fakta) wilayah.set(kunciW(f.provinsi, f.kab_kota, f.cabang), [f.provinsi, f.kab_kota, f.cabang]);
-      for (const [p, k, c] of wilayah.values())
-        await tx`INSERT INTO dwh.dim_wilayah (provinsi, kab_kota, cabang) VALUES (${p}, ${k}, ${c})
-                 ON CONFLICT ON CONSTRAINT dim_wilayah_uk DO NOTHING`;
+      const wilayah = new Map<string, (typeof h.fakta)[number]>();
+      for (const f of h.fakta) wilayah.set(kunciW(f.provinsi, f.kab_kota, f.cabang), f);
+      for (const f of wilayah.values())
+        await tx`INSERT INTO dwh.dim_wilayah (provinsi, kab_kota, cabang, kode_provinsi, provinsi_baku, kode_kab_kota, kab_kota_baku)
+                 VALUES (${f.provinsi}, ${f.kab_kota}, ${f.cabang}, ${f.kode_provinsi}, ${f.provinsi_baku}, ${f.kode_kab_kota}, ${f.kab_kota_baku})
+                 ON CONFLICT ON CONSTRAINT dim_wilayah_uk DO UPDATE SET
+                   kode_provinsi = EXCLUDED.kode_provinsi, provinsi_baku = EXCLUDED.provinsi_baku,
+                   kode_kab_kota = EXCLUDED.kode_kab_kota, kab_kota_baku = EXCLUDED.kab_kota_baku`;
       const idWilayah = new Map(
         (
           (await tx`SELECT id_wilayah, provinsi, kab_kota, cabang FROM dwh.dim_wilayah`) as {
@@ -142,7 +161,7 @@ export const muatKeDb = async (sql: SQL, h: HasilRun, opsi: OpsiMuat = {}): Prom
         ).map((w) => [kunciW(w.provinsi, w.kab_kota, w.cabang), w.id_wilayah]),
       );
 
-      // 6. Dimensi ATM (SCD tipe 1: timpa dengan nilai terbaru)
+      // 5. Dimensi ATM (SCD tipe 1: timpa dengan nilai terbaru)
       const atm = h.fakta.map((f) => ({
         id_atm: f.id_atm,
         nama_atm: f.nama_atm,
@@ -160,7 +179,7 @@ export const muatKeDb = async (sql: SQL, h: HasilRun, opsi: OpsiMuat = {}): Prom
                    tgl_aktivasi = EXCLUDED.tgl_aktivasi, id_ritel = EXCLUDED.id_ritel, id_wilayah = EXCLUDED.id_wilayah,
                    run_terakhir = EXCLUDED.run_terakhir`;
 
-      // 7. Fakta bulan laporan: hapus lalu isi ulang (idempoten)
+      // 6. Fakta bulan laporan: hapus lalu isi ulang (idempoten)
       await tx`DELETE FROM dwh.fact_kinerja_bulanan WHERE id_waktu = ${periode}`;
       const dimAtm = new Map(atm.map((a) => [a.id_atm, a]));
       await sisip(
@@ -175,31 +194,44 @@ export const muatKeDb = async (sql: SQL, h: HasilRun, opsi: OpsiMuat = {}): Prom
           rata_per_hari_sumber: null,
           run_id: h.run_id,
           sumber_baris: f.sumber_baris,
+          status_master: f.status_master,
         })),
         (p) => tx`INSERT INTO dwh.fact_kinerja_bulanan ${tx(p)}`,
       );
 
-      // 8. Riwayat bulan lampau dari laporan bulan lalu: tidak menimpa baris hasil transaksi
-      let riwayat = 0;
-      for (const f of h.fakta)
+      // 7. Riwayat bulan lampau (dari laporan lalu / olahan ulang): tidak menimpa baris hasil transaksi
+      const riwayat: { id_atm: number; t: number; b: number; v: number }[] = [];
+      for (const f of h.fakta) {
         for (let b = 1; b < bulan; b++) {
           const v = f.avg[b - 1] ?? null;
-          if (v === null) continue;
-          const d = dimAtm.get(f.id_atm);
-          await tx`INSERT INTO dwh.fact_kinerja_bulanan
-                     (id_atm, id_waktu, id_ritel, id_wilayah, asal_data, rata_per_hari_sumber, run_id, sumber_baris)
-                   VALUES (${f.id_atm}, ${idWaktu(tahun, b)}, ${d?.id_ritel ?? null}, ${d?.id_wilayah ?? null},
-                           'riwayat_laporan', ${v}, ${h.run_id}, ${`laporan bulan lalu: AVG ${BULAN_ID[b - 1]}`})
-                   ON CONFLICT (id_atm, id_waktu) DO UPDATE SET
-                     id_ritel = EXCLUDED.id_ritel, id_wilayah = EXCLUDED.id_wilayah,
-                     rata_per_hari_sumber = EXCLUDED.rata_per_hari_sumber, run_id = EXCLUDED.run_id,
-                     sumber_baris = EXCLUDED.sumber_baris
-                   WHERE dwh.fact_kinerja_bulanan.asal_data = 'riwayat_laporan'`;
-          riwayat++;
+          if (v !== null) riwayat.push({ id_atm: f.id_atm, t: tahun, b, v });
         }
+        if (bulan === 1 && f.avg_lalu !== null) riwayat.push({ id_atm: f.id_atm, t: tl, b: bl, v: f.avg_lalu });
+      }
+      await sisip(
+        riwayat.map((r) => {
+          const d = dimAtm.get(r.id_atm);
+          return {
+            id_atm: r.id_atm,
+            id_waktu: idWaktu(r.t, r.b),
+            id_ritel: d?.id_ritel ?? null,
+            id_wilayah: d?.id_wilayah ?? null,
+            asal_data: "riwayat_laporan",
+            rata_per_hari_sumber: r.v,
+            run_id: h.run_id,
+            sumber_baris: `riwayat ${kunciBulan(r.t, r.b)}`,
+          };
+        }),
+        (p) => tx`INSERT INTO dwh.fact_kinerja_bulanan ${tx(p)}
+                  ON CONFLICT (id_atm, id_waktu) DO UPDATE SET
+                    id_ritel = EXCLUDED.id_ritel, id_wilayah = EXCLUDED.id_wilayah,
+                    rata_per_hari_sumber = EXCLUDED.rata_per_hari_sumber, run_id = EXCLUDED.run_id,
+                    sumber_baris = EXCLUDED.sumber_baris
+                  WHERE dwh.fact_kinerja_bulanan.asal_data = 'riwayat_laporan'`,
+      );
 
       if (opsi.ujiGagalSebelumCommit) throw new Error("Kegagalan buatan (uji rollback)");
-      return { run_id: h.run_id, periode, fakta_transaksi: h.fakta.length, fakta_riwayat: riwayat, staging: h.staging.length };
+      return { run_id: h.run_id, periode, fakta_transaksi: h.fakta.length, fakta_riwayat: riwayat.length, staging: h.staging.length };
     });
   } catch (e) {
     const alasan = e instanceof Error ? e.message : String(e);
