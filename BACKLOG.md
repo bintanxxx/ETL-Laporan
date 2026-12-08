@@ -50,13 +50,13 @@ Satu tugas = satu hal yang selesai dalam 1 sampai 3 hari. Centang `[x]` bila sel
 
 ## Sprint 4: laporan Excel dan rekonsiliasi
 
-- [ ] S4-01 Penulis Excel: sheet utama dan format kolom mengikuti contoh jadi (2)
-- [ ] S4-02 Sheet rekap provinsi dan kab/kota (1.5)
-- [ ] S4-03 Sheet per ritel dan sheet khusus ritel (1.5)
-- [ ] S4-04 Putuskan K8 (nilai saja atau rumus hidup), implementasikan (1)
-- [ ] S4-05 Rekonsiliasi: bandingkan laporan hasil sistem dengan nilai sel di contoh jadi; catat persen cocok, selisih maksimum, dan cakupan (2)
-- [ ] S4-06 Selidiki dan jelaskan setiap perbedaan (aturan, sumber, atau implementasi) (1)
-- [ ] S4-07 Uji reproduksibilitas dua cetakan; metadata workbook deterministik (1)
+- [x] S4-01 Penulis Excel: sheet utama dan format kolom mengikuti contoh jadi (2)
+- [x] S4-02 Sheet rekap provinsi dan kab/kota (1.5)
+- [x] S4-03 Sheet per ritel dan sheet khusus ritel (1.5)
+- [x] S4-04 Putuskan K8 (nilai saja atau rumus hidup), implementasikan (1)
+- [x] S4-05 Rekonsiliasi: bandingkan laporan hasil sistem dengan nilai sel di contoh jadi; catat persen cocok, selisih maksimum, dan cakupan (2)
+- [x] S4-06 Selidiki dan jelaskan setiap perbedaan (aturan, sumber, atau implementasi) (1)
+- [x] S4-07 Uji reproduksibilitas dua cetakan; metadata workbook deterministik (1)
 
 ## Sprint 5: katalog analisis, dashboard, evaluasi
 
