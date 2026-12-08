@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { analisis, muatKatalog, nilaiFilter } from "./analisis.ts";
 import { evaluasi, muatManifest } from "./evaluasi.ts";
-import { tulisLaporan } from "./laporan.ts";
+import { dataDariHasil, tulisLaporan } from "./laporan.ts";
 import { BULAN_ID, type HasilRun, jalankan } from "./pipeline.ts";
 import { berkasDefault } from "./sumber.ts";
 
@@ -484,7 +484,7 @@ const router = async (req: Request): Promise<Response> => {
     case "/rekonsiliasi":
       return halaman(p, "Rekonsiliasi dengan laporan jadi", pRekon(h));
     case "/unduh": {
-      const buf = await tulisLaporan(h);
+      const buf = await tulisLaporan(dataDariHasil(h));
       const nama = `laporan_atm_${h.masukan.tahun}-${String(h.masukan.bulan).padStart(2, "0")}.xlsx`;
       return new Response(new Uint8Array(buf), {
         headers: {

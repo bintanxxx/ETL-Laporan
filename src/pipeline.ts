@@ -37,6 +37,7 @@ import {
   tanggalAcuan,
   usiaBulan,
 } from "./rules.ts";
+import { urutBaris } from "./urutan.ts";
 import { type Anomali, type BarisBersih, tampil, validasi } from "./validasi.ts";
 import { muatReferensi, normalisasiWilayah } from "./wilayah.ts";
 import { type BukuKerja, bukaBukuKerja } from "./workbook.ts";
@@ -389,7 +390,8 @@ export const jalankan = async (m: Masukan, opsi: OpsiJalan = {}): Promise<HasilR
     const avgLalu = riwayat(thnLalu, blnLalu);
     if (!l) anomali(b.asal, "atribut_tidak_lengkap", null, id, "Unit tidak ada di laporan bulan lalu; atribut wilayah/ritel kosong");
     const w = wilayah(l);
-    const kode = str(l?.v.ritel_kode)?.toUpperCase() ?? null;
+    // Kode ritel dari laporan lalu; unit baru yang ada di master ATM diberi params.master.ritel_kode (K4)
+    const kode = str(l?.v.ritel_kode)?.toUpperCase() ?? (ms ? params.master.ritel_kode : null);
     const avgYtd = rataRata(avg);
     const usia = usiaBulan(tgl, acuan);
     hasil.fakta.push({
@@ -428,7 +430,7 @@ export const jalankan = async (m: Masukan, opsi: OpsiJalan = {}): Promise<HasilR
   for (const [id, b] of lalu)
     if (!idTerpakai.has(id))
       anomali(b.asal, "unit_tidak_ada_transaksi", "id_atm", id, "Unit ada di laporan bulan lalu tetapi tidak ada di transaksi bulan ini");
-  hasil.fakta.sort((a, b) => (a.ritel_kode ?? "~").localeCompare(b.ritel_kode ?? "~") || a.id_atm - b.id_atm);
+  hasil.fakta.sort(urutBaris);
 
   // 6. Rekonsiliasi bulan lalu: hitungan sistem dari Data AO bulan lalu vs nilai di laporan bulan lalu
   if (!aoLalu.r.fatal) {

@@ -74,6 +74,7 @@ export const SkemaParams = z
         sheet_khusus_ritel: z.string().nullable(),
       })
       .default({ mode: "rumus", sheet_per_ritel: true, sheet_khusus_ritel: null }),
+    master: z.object({ ritel_kode: z.string().nullable() }).default({ ritel_kode: null }),
     riwayat: z
       .object({ sumber: z.array(z.enum(["laporan_lalu", "olahan_ulang"])).min(1) })
       .default({ sumber: ["laporan_lalu", "olahan_ulang"] }),
@@ -94,6 +95,8 @@ export const SkemaParams = z
   })
   .superRefine((p, ctx) => {
     const ritel = new Set(p.ritel.map((r) => r.kode));
+    if (p.master.ritel_kode !== null && !ritel.has(p.master.ritel_kode))
+      ctx.addIssue({ code: "custom", path: ["master", "ritel_kode"], message: "harus kode ritel yang ada di params.ritel" });
     if (p.laporan.sheet_khusus_ritel !== null && !ritel.has(p.laporan.sheet_khusus_ritel))
       ctx.addIssue({ code: "custom", path: ["laporan", "sheet_khusus_ritel"], message: "harus kode ritel yang ada di params.ritel" });
     const tgl = [p.kuadran_berlaku_mulai, ...p.kuadran_versi_lain.map((v) => v.berlaku_mulai)];

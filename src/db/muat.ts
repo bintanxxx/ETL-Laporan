@@ -217,7 +217,7 @@ export const muatKeDb = async (sql: SQL, h: HasilRun, opsi: OpsiMuat = {}): Prom
             id_ritel: d?.id_ritel ?? null,
             id_wilayah: d?.id_wilayah ?? null,
             asal_data: "riwayat_laporan",
-            rata_per_hari_sumber: r.v,
+            rata_per_hari_sumber: String(r.v), // teks agar numeric menyimpan nilai persis (float8->numeric hanya 15 digit)
             run_id: h.run_id,
             sumber_baris: `riwayat ${kunciBulan(r.t, r.b)}`,
           };

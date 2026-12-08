@@ -65,6 +65,11 @@ laporan:
   sheet_per_ritel: true
   sheet_khusus_ritel: RA
 
+# Master ATM hanya memuat unit satu ritel (K4, ASUMSI dari struktur berkas contoh): unit yang ada di master
+# tetapi tidak ada di laporan bulan lalu (unit baru) diberi kode ritel ini. null = tidak diisi.
+master:
+  ritel_kode: RA
+
 # Sumber riwayat AVG bulan-bulan sebelumnya (K10, ASUMSI), urut prioritas:
 # laporan_lalu = kolom AVG <BLN> laporan bulan lalu; olahan_ulang = sheet olahan ulang berkas transaksi.
 riwayat:

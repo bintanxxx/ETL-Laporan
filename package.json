@@ -16,7 +16,8 @@
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f db",
     "db:psql": "docker compose exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'",
-    "migrate": "bun src/db/migrate.ts"
+    "migrate": "bun src/db/migrate.ts",
+    "rekonsiliasi": "bun scripts/rekonsiliasi.ts"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

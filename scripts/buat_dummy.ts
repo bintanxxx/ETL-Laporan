@@ -494,10 +494,11 @@ const tulisMaster = (wb: ExcelJS.Workbook): void => {
     });
 };
 
-/** Laporan jadi bulan lalu (sheet ALL), struktur mengikuti contoh jadi. */
-const tulisLaporanBulanLalu = (wb: ExcelJS.Workbook): void => {
+/** Laporan jadi (sheet ALL) untuk bulan tertentu tahun laporan, struktur mengikuti contoh jadi. */
+const tulisLaporanJadi = (wb: ExcelJS.Workbook, BULAN_LALU: number): void => {
+  const iLalu = indeksBulan(TAHUN, BULAN_LALU);
   const ws = wb.addWorksheet("ALL");
-  const bulanTahun = Array.from({ length: BULAN_LALU }, (_, k) => k + 1); // Jan..Jul
+  const bulanTahun = Array.from({ length: BULAN_LALU }, (_, k) => k + 1); // Jan..bulan itu
   const nm = (b: number): string => NAMA_BULAN_ID[b - 1] as string;
   const lalu = nm(BULAN_LALU);
   const sebelum = nm(BULAN_LALU - 1);
@@ -599,8 +600,14 @@ tulisMaster(wbMaster);
 await wbMaster.xlsx.writeFile(join(OUT, "dummy_master_atm.xlsx"));
 
 const wbLapor = workbookBaru();
-tulisLaporanBulanLalu(wbLapor);
+tulisLaporanJadi(wbLapor, BULAN_LALU);
 await wbLapor.xlsx.writeFile(join(OUT, `dummy_laporan_${TAHUN}-${String(BULAN_LALU).padStart(2, "0")}.xlsx`));
+
+// Laporan jadi dua bulan lalu: sumber riwayat bila sistem menyusun laporan bulan lalu, sehingga hasilnya
+// bisa direkonsiliasi sel per sel dengan laporan jadi bulan lalu (BACKLOG S4-05).
+const wbLapor2 = workbookBaru();
+tulisLaporanJadi(wbLapor2, BULAN_LALU - 1);
+await wbLapor2.xlsx.writeFile(join(OUT, `dummy_laporan_${TAHUN}-${String(BULAN_LALU - 1).padStart(2, "0")}.xlsx`));
 
 // Ringkasan isi (bahan pengecekan dan dokumentasi)
 const hitungKuadran = (im: number): Record<string, number> => {
