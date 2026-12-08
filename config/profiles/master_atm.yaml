@@ -1,0 +1,24 @@
+# Profil sumber: master ATM aktif & out (hanya Ritel A).
+# Rujukan dummy: judul di A1, header di baris 5, data mulai baris 6.
+id: master_atm
+versi: 1
+sheet:
+  nama: ["Daftar ATM Aktif & Out"]
+header:
+  baris: 5
+  cari_sampai: 10
+data_offset: 1
+kolom:
+  - { nama: id_atm, alias: ["ID ATM"], posisi: 30, tipe: angka, wajib: true }
+  - { nama: kode_toko, alias: ["KODE TOKO"], posisi: 6, tipe: teks, wajib: false }
+  - { nama: nama_toko, alias: ["NAMA TOKO"], posisi: 7, tipe: teks, wajib: false }
+  - { nama: cabang, alias: ["CABANG"], posisi: 5, tipe: teks, wajib: false }
+  - { nama: status, alias: ["STATUS"], posisi: 8, tipe: teks, wajib: false }
+  - { nama: tgl_aktif, alias: ["TGL AKTIF MESIN"], posisi: 14, tipe: tanggal, wajib: false }
+# Kolom administrasi lain (sewa, PKS, invoice) tidak dipakai laporan.
+abaikan_pola:
+  - "^(NO|NO UPA|TGL UPA|KODE DC|JENIS BANK|NAMA KANTOR BANK|POSISI ATM|TGL KIRIM MESIN|TIPE MESIN ATM|NO PKS)$"
+  - "^(PERIODE SEWA|HARGA SEWA|TOTAL HARGA|KETERANGAN PPN|TGL KIRIM|TGL PKS|NO MEMO|TOKO LAMA|ALASAN|TGL RELOKASI|NO ADDENDUM|NO INVOICE|TGL INVOICE|NO BBT|TGL BBT|NILAI BBT)"
+toleransi:
+  otomatis: 0.85
+  konfirmasi: 0.6

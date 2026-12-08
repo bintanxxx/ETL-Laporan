@@ -1,0 +1,14 @@
+%% Arsitektur lapisan data. Mermaid -> Excalidraw: More tools > Mermaid to Excalidraw.
+flowchart LR
+    X[Excel sumber] --> P[Profil sumber<br/>baca + deteksi drift]
+    P --> S[(staging<br/>baris_sumber)]
+    S --> V[Validasi]
+    V --> D[(dwh<br/>dimensi + fakta)]
+    D --> W[View SQL<br/>v_kinerja_bulanan<br/>v_rekap_provinsi]
+    W --> L[Laporan Excel]
+    W --> U[Dashboard]
+    C[config/params.yaml] -.-> K[(dwh.param_kuadran)]
+    K -.-> W
+    P -.drift.-> A[(audit)]
+    V -.anomali.-> A
+    D -.run_id.-> A

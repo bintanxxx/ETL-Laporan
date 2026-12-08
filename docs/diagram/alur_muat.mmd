@@ -1,0 +1,16 @@
+%% Alur muat per periode (src/db/muat.ts): satu transaksi, idempoten.
+flowchart TD
+    A[Pipeline di memori selesai] --> B{Pipeline sukses?}
+    B -- tidak --> G1[Catat run_log gagal<br/>dwh tidak disentuh]
+    B -- ya --> T[BEGIN transaksi]
+    T --> R[Catat audit.run_log]
+    R --> S1[DELETE staging periode ini]
+    S1 --> S2[INSERT staging.baris_sumber]
+    S2 --> D1[Upsert dim_ritel, dim_waktu,<br/>param_kuadran, dim_wilayah, dim_atm]
+    D1 --> F1[DELETE fakta periode ini]
+    F1 --> F2[INSERT fakta transaksi<br/>+ upsert fakta riwayat_laporan]
+    F2 --> AU[INSERT log_drift & log_anomali]
+    AU --> C{Ada error?}
+    C -- tidak --> OK[COMMIT]
+    C -- ya --> RB[ROLLBACK: isi lama utuh]
+    RB --> G2[Catat run_log 'run_id-gagal'<br/>di transaksi terpisah]

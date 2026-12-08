@@ -1,0 +1,53 @@
+%% Star schema dwh. Mermaid: render di VS Code/GitHub, atau Excalidraw > More tools > Mermaid to Excalidraw.
+erDiagram
+    dim_waktu   ||--o{ fact_kinerja_bulanan : "id_waktu"
+    dim_atm     ||--o{ fact_kinerja_bulanan : "id_atm"
+    dim_ritel   |o--o{ fact_kinerja_bulanan : "id_ritel"
+    dim_wilayah |o--o{ fact_kinerja_bulanan : "id_wilayah"
+    dim_ritel   |o--o{ dim_atm : "terkini"
+    dim_wilayah |o--o{ dim_atm : "terkini"
+
+    fact_kinerja_bulanan {
+        bigint id_atm PK,FK
+        integer id_waktu PK,FK
+        smallint id_ritel FK
+        integer id_wilayah FK
+        text asal_data
+        smallint hari_kerja
+        bigint total_txn
+        numeric rata_per_hari_sumber
+        text run_id FK
+        text sumber_baris
+    }
+    dim_waktu {
+        integer id_waktu PK
+        smallint tahun
+        smallint bulan
+        text nama_bulan
+        date tanggal_acuan
+        integer id_waktu_sebelum
+    }
+    dim_atm {
+        bigint id_atm PK
+        text nama_lokasi
+        text kode_toko
+        date tgl_aktivasi
+    }
+    dim_ritel {
+        smallint id_ritel PK
+        text kode UK
+        text nama
+    }
+    dim_wilayah {
+        integer id_wilayah PK
+        text provinsi
+        text kab_kota
+        text cabang
+    }
+    param_kuadran {
+        integer id PK
+        date berlaku_mulai
+        text label
+        numeric batas_bawah
+        numeric batas_atas
+    }

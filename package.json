@@ -1,0 +1,31 @@
+{
+  "name": "laporan-atm-etl",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dummy": "bun scripts/buat_dummy.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "demo": "bun src/server.ts",
+    "proses": "bun scripts/jalankan.ts",
+    "injeksi": "bun scripts/injeksi.ts",
+    "db:env": "bash scripts/buat_env.sh",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f db",
+    "db:psql": "docker compose exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'",
+    "migrate": "bun src/db/migrate.ts"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

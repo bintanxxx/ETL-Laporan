@@ -1,0 +1,33 @@
+# Profil sumber: berkas transaksi, sheet "olahan ulang" (penghubung ID ATM <-> nama ATM).
+# Rujukan dummy: A1 berisi angka 1 (header kolom ID), B1 "Nama Lokasi" (isinya nama ATM pendek),
+# D1 "Tgl mulai operasi"; baris 2 tahun; data mulai baris 4.
+id: transaksi_olahan_ulang
+versi: 1
+sheet:
+  nama: ["olahan ulang"]
+header:
+  baris: 1
+  cari_sampai: 5
+data_offset: 3
+kolom:
+  - nama: id_atm
+    alias: ["1", "ID", "ID ATM"]
+    posisi: 1
+    tipe: angka
+    wajib: true
+  - nama: nama_atm
+    alias: ["Nama Lokasi", "Nama ATM"]
+    posisi: 2
+    tipe: teks
+    wajib: true
+  - nama: tgl_mulai
+    alias: ["Tgl mulai operasi"]
+    posisi: 4
+    tipe: tanggal
+    wajib: false
+abaikan_pola:
+  - "^(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|AVERAGE)$"
+  - "^BATCH$"
+toleransi:
+  otomatis: 0.85
+  konfirmasi: 0.6

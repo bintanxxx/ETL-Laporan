@@ -1,0 +1,26 @@
+# Profil sumber: berkas transaksi, sheet "Data AO <bulan> <tgl> (<tahun>)".
+# Rujukan dummy: baris 1 = header blok tanggal ("1-2", "3-4", ...) lalu "Total";
+# di bawah "Total": nama ATM, kolom sebelahnya: total transaksi sebulan (rumus SUM).
+id: transaksi_data_ao
+versi: 1
+sheet:
+  # {bulan_en} = Jan, Feb, ...; \w* menampung "July" maupun "Jul".
+  pola: '^Data AO {bulan_en}\w* \d{1,2} \({tahun}\)$'
+header:
+  baris: 1
+  cari_sampai: 5
+data_offset: 1
+kolom:
+  - nama: nama_atm
+    alias: ["Total"]
+    tipe: teks
+    wajib: true
+  - nama: total_txn
+    relatif: { kolom: nama_atm, geser: 1 }
+    tipe: angka
+    wajib: true
+abaikan_pola:
+  - '^\d+( \d+)?$'
+toleransi:
+  otomatis: 0.85
+  konfirmasi: 0.6

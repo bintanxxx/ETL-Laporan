@@ -1,0 +1,35 @@
+# Profil sumber: laporan jadi bulan lalu (sheet ALL), dipakai sebagai riwayat dan atribut unit.
+# Rujukan dummy: header baris 1, data mulai baris 3; kolom AVG <BLN> per bulan.
+id: laporan_bulanan
+versi: 1
+sheet:
+  nama: ["ALL"]
+header:
+  baris: 1
+  cari_sampai: 5
+data_offset: 2
+kolom:
+  - { nama: ritel_kode, alias: ["STORE"], posisi: 2, tipe: teks, wajib: true }
+  - { nama: id_atm, alias: ["ID", "ID ATM"], posisi: 3, tipe: angka, wajib: true }
+  - { nama: kode_toko, alias: ["KODE"], posisi: 6, tipe: teks, wajib: false }
+  - { nama: nama_lokasi, alias: ["NAMA LOKASI"], posisi: 7, tipe: teks, wajib: false }
+  - { nama: cabang, alias: ["CABANG"], posisi: 8, tipe: teks, wajib: false }
+  - { nama: tgl_aktivasi, alias: ["TGL AKTIVASI"], posisi: 9, tipe: tanggal, wajib: false }
+  - { nama: provinsi, alias: ["PROPINSI", "PROVINSI"], posisi: 11, tipe: teks, wajib: false }
+  - { nama: kab_kota, alias: ["KAB/KOTA"], posisi: 12, tipe: teks, wajib: false }
+  - { nama: hari_kerja, alias: ["WORKING DAYS"], posisi: 13, tipe: angka, wajib: false }
+  - { nama: total_txn, alias: ["TOTAL TXN"], posisi: 14, tipe: angka, wajib: false }
+# Seri kolom bulanan: kunci = grup tangkapan pertama.
+seri:
+  - nama: avg
+    pola: "^AVG (JAN|FEB|MAR|APR|MEI|JUN|JUL|AGS|SEP|OKT|NOV|DES)$"
+abaikan_pola:
+  - "^NO$"
+  - "^USIA$"
+  - "^AVG [A-Z]+ [A-Z]+$"
+  - "^Q "
+  - " VS "
+  - "GROWTH"
+toleransi:
+  otomatis: 0.85
+  konfirmasi: 0.6

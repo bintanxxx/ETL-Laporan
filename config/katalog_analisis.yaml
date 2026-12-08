@@ -1,0 +1,19 @@
+# Katalog analisis: daftar putih ukuran, pengelompokan, dan filter yang boleh dipilih pengguna.
+# Kunci di sini harus dikenal kode (src/analisis.ts); kunci tak dikenal ditolak.
+ukuran:
+  jumlah_unit: Jumlah unit
+  rata_per_hari: Rata-rata transaksi per hari (bulan laporan)
+  total_txn: Total transaksi (bulan laporan)
+  rata_selisih: Rata-rata selisih vs bulan lalu
+  rata_growth: Rata-rata % growth
+kelompok:
+  ritel: Ritel
+  provinsi: Provinsi
+  kab_kota: Kab/Kota
+  cabang: Cabang
+  kuadran: Kuadran bulan laporan
+  kelompok_usia: Kelompok usia
+filter:
+  - ritel
+  - provinsi
+  - kuadran

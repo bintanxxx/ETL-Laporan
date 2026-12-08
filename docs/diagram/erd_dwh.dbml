@@ -1,0 +1,113 @@
+// ERD lengkap (staging, dwh, audit). Format DBML.
+// Buka di dbdiagram.io (tempel) atau drawDB (Import > DBML). Alternatif drawDB: Import from SQL > PostgreSQL, tempel sql/002-004.
+// Sumber kebenaran tetap sql/*.sql; berkas ini diperbarui bila skema berubah.
+
+Table audit.run_log {
+  run_id text [pk]
+  periode integer [not null, note: 'yyyymm']
+  status text [not null, note: 'berjalan | sukses | gagal']
+  mulai timestamptz [not null]
+  selesai timestamptz
+  durasi_ms integer
+  jumlah_unit integer
+  jumlah_anomali integer
+  jumlah_drift integer
+  berkas jsonb
+  pesan jsonb
+}
+
+Table audit.log_drift {
+  id bigserial [pk]
+  run_id text [not null, ref: > audit.run_log.run_id]
+  profil text [not null]
+  berkas text [not null]
+  sheet text [not null]
+  jenis text [not null]
+  kolom text
+  skor "numeric(5,4)"
+  detail text [not null]
+}
+
+Table audit.log_anomali {
+  id bigserial [pk]
+  run_id text [not null, ref: > audit.run_log.run_id]
+  berkas text [not null]
+  sheet text [not null]
+  baris integer
+  jenis text [not null]
+  kolom text
+  nilai text
+  keterangan text [not null]
+}
+
+Table staging.baris_sumber {
+  id bigserial [pk]
+  run_id text [not null, ref: > audit.run_log.run_id]
+  periode integer [not null]
+  profil text [not null]
+  berkas text [not null]
+  sheet text [not null]
+  baris integer [not null]
+  nilai jsonb [not null]
+  atribut_tambahan jsonb [not null]
+}
+
+Table dwh.dim_waktu {
+  id_waktu integer [pk, note: 'yyyymm']
+  tahun smallint [not null]
+  bulan smallint [not null]
+  nama_bulan text [not null]
+  hari_dalam_bulan smallint [not null]
+  tanggal_acuan date [not null]
+  id_waktu_sebelum integer [not null]
+}
+
+Table dwh.dim_ritel {
+  id_ritel smallserial [pk]
+  kode text [not null, unique]
+  nama text [not null]
+}
+
+Table dwh.dim_wilayah {
+  id_wilayah serial [pk]
+  provinsi text
+  kab_kota text
+  cabang text
+  indexes { (provinsi, kab_kota, cabang) [unique] }
+}
+
+Table dwh.dim_atm {
+  id_atm bigint [pk, note: 'kunci alami dari sumber']
+  nama_atm text
+  nama_lokasi text
+  kode_toko text
+  tgl_aktivasi date
+  id_ritel smallint [ref: > dwh.dim_ritel.id_ritel]
+  id_wilayah integer [ref: > dwh.dim_wilayah.id_wilayah]
+  run_terakhir text [not null]
+}
+
+Table dwh.param_kuadran {
+  id serial [pk]
+  berlaku_mulai date [not null]
+  urutan smallint [not null]
+  label text [not null]
+  batas_bawah numeric
+  batas_atas numeric
+  indexes { (berlaku_mulai, label) [unique] }
+  Note: 'Tidak ber-FK; dipilih view lewat tanggal_acuan dim_waktu'
+}
+
+Table dwh.fact_kinerja_bulanan {
+  id_atm bigint [not null, ref: > dwh.dim_atm.id_atm]
+  id_waktu integer [not null, ref: > dwh.dim_waktu.id_waktu]
+  id_ritel smallint [ref: > dwh.dim_ritel.id_ritel]
+  id_wilayah integer [ref: > dwh.dim_wilayah.id_wilayah]
+  asal_data text [not null, note: 'transaksi | riwayat_laporan']
+  hari_kerja smallint
+  total_txn bigint
+  rata_per_hari_sumber numeric
+  run_id text [not null, ref: > audit.run_log.run_id]
+  sumber_baris text
+  indexes { (id_atm, id_waktu) [pk] }
+}

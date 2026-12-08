@@ -1,0 +1,15 @@
+# Data lokal dan berkas asli: jangan pernah masuk git (lihat AGENTS.md, aturan privasi)
+data/
+sumber_sheet_asli/
+*.xlsx
+*.xls
+*.xlsm
+*Zone.Identifier
+
+# Rahasia
+.env
+
+# Bun / Node
+node_modules/
+dist/
+*.log
