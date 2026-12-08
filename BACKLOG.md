@@ -67,8 +67,8 @@ Satu tugas = satu hal yang selesai dalam 1 sampai 3 hari. Centang `[x]` bila sel
 - [x] S5-05 Halaman status proses, anomali, dan drift (1)
 - [x] S5-06 Halaman analisis pilihan dari katalog dan unduh Excel (2)
 - [ ] S5-07 Uji waktu pipeline pada 1 ribu, 10 ribu, 100 ribu baris (data contoh diperbanyak dengan replikasi baris ber-ID baru) (1)
-- [ ] S5-08 Ukur waktu manual vs otomatis dan usaha adaptasi saat format sumber berubah (1.5)
-- [ ] S5-09 Opsional: satu berkas program dengan `bun build --compile` (1)
+- [ ] S5-08 Ukur waktu manual vs otomatis dan usaha adaptasi saat format sumber berubah (1.5) — sebagian (2026-12-09): usaha adaptasi diukur (`bun run uji-adaptasi`: 1 baris profil, 0 baris kode); waktu manual menunggu wawancara pemilik (K12)
+- [x] S5-09 Opsional: satu berkas program dengan `bun build --compile` (1) — `bun run build`; dijalankan dari folder repo (membaca `config/`, `sql/`)
 
 ## Prototipe demo (2026-12-02)
 
