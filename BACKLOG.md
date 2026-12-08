@@ -13,8 +13,8 @@ Satu tugas = satu hal yang selesai dalam 1 sampai 3 hari. Centang `[x]` bila sel
 ## Sprint 1: analisis berkas contoh dan desain
 
 - [ ] S1-01 (pemilik) Taruh tiga berkas contoh di `data/contoh/`; pastikan satu set yang konsisten (0.25)
-- [ ] S1-02 Skrip ekstraksi struktur: daftar sheet, baris header, kolom, tipe, rumus per kolom, rujukan antarberkas (1.5)
-- [ ] S1-03 Tulis `docs/analisis_berkas_contoh.md` dari hasil ekstraksi (1)
+- [x] S1-02 Skrip ekstraksi struktur: daftar sheet, baris header, kolom, tipe, rumus per kolom, rujukan antarberkas (1.5)
+- [x] S1-03 Tulis `docs/analisis_berkas_contoh.md` dari hasil ekstraksi (1)
 - [x] S1-04 Tulis `docs/spesifikasi_rumus.md` (tiap rumus dengan rujukan sheet dan sel) dan `docs/pemetaan_sumber.md` (kolom sumber ke kolom laporan) (1.5)
 - [ ] S1-05 Daftar pertanyaan terbuka di `docs/keputusan_terbuka.md`; (pemilik) wawancara bapak untuk menjawabnya (1)
 - [ ] S1-06 Desain model data di `docs/kamus_data.md` (grain, fakta, dimensi, tiga schema); (pemilik) tinjau dan setujui (1)
