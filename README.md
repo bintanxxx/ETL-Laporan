@@ -95,3 +95,4 @@ Nama perusahaan ditulis PT X, ritel ditulis Ritel A, B, C. Berkas asli dan profi
 ## Evaluasi
 
 Akurasi (kecocokan sel laporan terhadap contoh jadi), recall anomali dan drift yang disuntikkan, waktu satu siklus dibanding manual, reproduksibilitas, dan usaha adaptasi saat format sumber berubah.
+# ETL-Capstone-Project
